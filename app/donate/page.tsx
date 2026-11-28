@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import {
   Heart,
@@ -48,6 +49,7 @@ const emptySettings: DonationSettings = {
 };
 
 export default function DonatePage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'online' | 'transfer'>('online');
 
   // SETTINGS FETCHED FROM SUPABASE
@@ -225,10 +227,12 @@ export default function DonatePage() {
 
       const donationId = data?.id;
 
+      const txRef = `txn-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
       window.FlutterwaveCheckout({
         public_key: process.env.NEXT_PUBLIC_FLW_PUBLIC_KEY!,
 
-        tx_ref: `txn-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        tx_ref: txRef,
 
         amount: parseFloat(amount),
         currency,
@@ -259,19 +263,24 @@ export default function DonatePage() {
                 .eq('id', donationId);
             }
 
-            const symbol =
-              currency === 'NGN'
-                ? '₦'
-                : currency === 'USD'
-                  ? '$'
-                  : '£';
-
-            alert(
-              `Payment Successful! Thank you for your donation of ${symbol}${Number(amount).toLocaleString()}.`
+            // Keep the confirmed donation details for the thank-you page.
+            // sessionStorage is limited to this browser tab and is not used
+            // as a substitute for the database payment record.
+            sessionStorage.setItem(
+              'eli7_successful_donation',
+              JSON.stringify({
+                donorName: fullName,
+                amount: Number(amount),
+                currency,
+                purpose,
+                transactionId: response.transaction_id
+                  ? String(response.transaction_id)
+                  : txRef,
+                completedAt: new Date().toISOString(),
+              })
             );
 
-            setAmount('');
-            setPurpose('General Foundation Support');
+            router.push('/thank-you');
           } else {
             alert('Payment was not completed. Please try again.');
           }

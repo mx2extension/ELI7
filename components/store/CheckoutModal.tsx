@@ -1,4 +1,6 @@
+
 'use client';
+
 import React, { useState } from 'react';
 import { StoreProduct, OrderPayload } from '@/types';
 import { supabase } from '@/lib/supabase/client';
@@ -9,200 +11,395 @@ interface Props {
   onClose: () => void;
 }
 
+const colorMap: Record<string, string> = {
+  Green: '#008066',
+  Cream: '#F4F1EA',
+  Black: '#000000',
+  'Navy Blue': '#293241',
+  Red: '#C62828',
+};
+
 export default function CheckoutModal({ product, onClose }: Props) {
-  // Safely fallback to 'Standard' if the product has no sizes or colors defined
-  const [size, setSize] = useState(product.sizes?.[0] || 'Standard');
-  const [color, setColor] = useState(product.colors?.[0] || 'Standard');
+  const availableSizes = product.sizes || [];
+  const availableColors = product.colors || [];
+
+  const [size, setSize] = useState(availableSizes[0] || '');
+  const [color, setColor] = useState(availableColors[0] || '');
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  
+  const [errorMessage, setErrorMessage] = useState('');
+
   const [formData, setFormData] = useState({
     full_name: '',
     phone_number: '',
     email: '',
-    delivery_address: ''
+    delivery_address: '',
   });
 
-  const totalPrice = product.price * quantity;
+  // Automatically display the image belonging to the selected colour.
+  const selectedImage =
+    (color && product.color_images?.[color]) || product.image_url;
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+  const totalPrice = Number(product.price) * quantity;
+
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    setFormData((previous) => ({
+      ...previous,
+      [e.target.name]: e.target.value,
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
 
-    const payload: OrderPayload = {
-      product_id: product.id,
-      full_name: formData.full_name,
-      phone_number: formData.phone_number,
-      email: formData.email || null,
-      delivery_address: formData.delivery_address,
-      size,
-      color,
-      quantity,
-      total_price: totalPrice
-    };
+    if (loading) return;
 
-    const { error } = await supabase.from('store_orders').insert([payload]);
-
-    if (error) {
-      console.error('Error saving order:', error);
-      alert('Failed to place order. Please try again.');
-    } else {
-      setSuccess(true);
+    if (!size || !color) {
+      setErrorMessage('Please select a size and colour.');
+      return;
     }
-    setLoading(false);
+
+    if (
+      !availableSizes.includes(size) ||
+      !availableColors.includes(color)
+    ) {
+      setErrorMessage('Please select valid product options.');
+      return;
+    }
+
+    if (
+      !formData.full_name.trim() ||
+      !formData.phone_number.trim() ||
+      !formData.delivery_address.trim()
+    ) {
+      setErrorMessage('Please complete all required fields.');
+      return;
+    }
+
+    setLoading(true);
+    setErrorMessage('');
+
+    try {
+      const payload: OrderPayload = {
+        product_id: product.id,
+        full_name: formData.full_name.trim(),
+        phone_number: formData.phone_number.trim(),
+        email: formData.email.trim() || null,
+        delivery_address: formData.delivery_address.trim(),
+        size,
+        color,
+        quantity,
+        total_price: totalPrice,
+      };
+
+      const { error } = await supabase
+        .from('store_orders')
+        .insert([payload]);
+
+      if (error) {
+        console.error('Error saving order:', error);
+
+        setErrorMessage(
+          'We could not place your order. Please try again.'
+        );
+
+        return;
+      }
+
+      setSuccess(true);
+    } catch (error) {
+      console.error('Unexpected order error:', error);
+
+      setErrorMessage('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
+  const inputClass =
+    'w-full bg-white border-2 border-black px-3 py-3 text-sm text-[#293241] outline-none focus:border-[#008066] focus:ring-1 focus:ring-[#008066] transition-all';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div 
-        className="bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[12px_12px_0px_#0A0A0A] w-full max-w-lg max-h-[90vh] overflow-y-auto"
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="bg-[#F4F1EA] border-2 border-black shadow-[8px_8px_0px_#000000] w-full max-w-lg max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {success ? (
-          <div className="p-10 text-center space-y-4">
-            <div className="w-16 h-16 bg-[#00897B] text-white flex items-center justify-center border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] mx-auto">
+          <div className="p-10 text-center space-y-5">
+            <div className="w-16 h-16 bg-[#008066] text-white flex items-center justify-center border-2 border-black shadow-[4px_4px_0px_#000000] mx-auto">
               <CheckCircle2 className="w-10 h-10" />
             </div>
-            <h3 className="text-2xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Order Booked!</h3>
-            <p className="text-[#0A0A0A]/80 font-medium">Thank you for supporting our mission. Our team will contact you shortly via phone to confirm delivery and payment details.</p>
-            <button 
+
+            <h3 className="text-2xl font-extrabold text-[#293241]">
+              Order Booked!
+            </h3>
+
+            <p className="text-gray-700 font-medium leading-relaxed">
+              Thank you for supporting our mission. Our team will contact
+              you shortly via phone to confirm delivery and payment details.
+            </p>
+
+            <button
               onClick={onClose}
-              className="mt-4 bg-[#293241] text-white font-bold uppercase px-6 py-2 border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A]"
+              className="bg-[#008066] text-white font-bold uppercase px-8 py-3 border-2 border-black shadow-[3px_3px_0px_#000000] hover:bg-[#293241] transition-colors"
             >
               Close
             </button>
           </div>
         ) : (
           <>
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-5 border-b-2 border-[#0A0A0A] bg-[#F4F1EA]">
-              <h3 className="text-xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Book Order</h3>
-              <button onClick={onClose} className="p-1 hover:bg-[#0A0A0A]/10 border-2 border-[#0A0A0A]">
-                <X className="w-5 h-5 text-[#0A0A0A]" />
+            {/* HEADER */}
+            <div className="flex items-center justify-between p-5 border-b-2 border-black bg-[#293241] text-white">
+              <div>
+                <h3 className="text-xl font-extrabold">
+                  Complete Your Order
+                </h3>
+
+                <p className="text-xs text-gray-200 mt-1">
+                  Every purchase supports our community initiatives.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close checkout"
+                className="p-2 border border-white/50 hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
-              {/* Product Summary */}
-              <div className="flex gap-4 items-center border-b-2 border-[#0A0A0A]/10 pb-4">
-                <img src={product.image_url} alt={product.title} className="w-20 h-20 object-cover border-2 border-[#0A0A0A]" />
+
+              {/* PRODUCT SUMMARY */}
+              <div className="flex gap-4 items-center border-b border-black/20 pb-4">
+                <img
+                  key={selectedImage}
+                  src={selectedImage}
+                  alt={`${product.title}${color ? ` - ${color}` : ''}`}
+                  className="w-20 h-20 object-cover border-2 border-black transition-all duration-300"
+                />
+
                 <div>
-                  <p className="font-bold text-[#293241]">{product.title}</p>
-                  <p className="text-sm text-[#0A0A0A]/60">₦{product.price.toLocaleString()} per item</p>
+                  <p className="font-extrabold text-[#293241]">
+                    {product.title}
+                  </p>
+
+                  <p className="text-sm text-gray-600">
+                    ₦{Number(product.price).toLocaleString('en-NG')} per item
+                  </p>
+
+                  {color && (
+                    <p className="text-xs font-bold text-[#008066] mt-1">
+                      Selected Colour: {color}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Variants */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">Size</label>
-                  <select 
-                    value={size} 
-                    onChange={(e) => setSize(e.target.value)}
-                    className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 outline-none focus:shadow-[3px_3px_0px_#0A0A0A] transition-all"
-                  >
-                    {product.sizes && product.sizes.length > 0 ? (
-                      product.sizes.map((s) => <option key={s} value={s}>{s}</option>)
-                    ) : (
-                      <option value="Standard">Standard</option>
-                    )}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">Color</label>
-                  <select 
-                    value={color} 
-                    onChange={(e) => setColor(e.target.value)}
-                    className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 outline-none focus:shadow-[3px_3px_0px_#0A0A0A] transition-all"
-                  >
-                    {product.colors && product.colors.length > 0 ? (
-                      product.colors.map((c) => <option key={c} value={c}>{c}</option>)
-                    ) : (
-                      <option value="Standard">Standard</option>
-                    )}
-                  </select>
-                </div>
-              </div>
-
+              {/* SIZE SELECTION */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">Quantity</label>
-                <input 
-                  type="number" 
-                  min="1" 
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">
+                  Select Size *
+                </label>
+
+                <div className="flex flex-wrap gap-2">
+                  {availableSizes.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSize(s)}
+                      className={`min-w-12 px-4 py-3 border-2 border-black text-sm font-bold transition-colors ${
+                        size === s
+                          ? 'bg-[#008066] text-white shadow-[2px_2px_0px_#000000]'
+                          : 'bg-white text-[#293241] hover:bg-[#F4F1EA]'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* COLOUR SELECTION */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-3">
+                  Select Colour *
+                </label>
+
+                <div className="flex flex-wrap gap-4">
+                  {availableColors.map((c) => {
+                    const hex = colorMap[c] || c;
+
+                    const hasImage = Boolean(
+                      product.color_images?.[c]
+                    );
+
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          setColor(c);
+                          setErrorMessage('');
+                        }}
+                        className="flex flex-col items-center gap-1.5"
+                        aria-label={`Select ${c}`}
+                        aria-pressed={color === c}
+                        title={c}
+                      >
+                        <span
+                          className={`w-10 h-10 rounded-full border-2 border-black transition-all ${
+                            color === c
+                              ? 'ring-2 ring-[#008066] ring-offset-2 scale-110'
+                              : 'hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+
+                        <span className="text-[10px] font-bold text-[#293241]">
+                          {c}
+                        </span>
+
+                        {color === c && (
+                          <span className="text-[9px] font-bold text-[#008066]">
+                            SELECTED
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* QUANTITY */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">
+                  Quantity
+                </label>
+
+                <input
+                  type="number"
+                  min="1"
+                  max="99"
                   value={quantity}
-                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 outline-none focus:shadow-[3px_3px_0px_#0A0A0A] transition-all"
+                  onChange={(e) =>
+                    setQuantity(
+                      Math.min(
+                        99,
+                        Math.max(1, parseInt(e.target.value) || 1)
+                      )
+                    )
+                  }
+                  className={inputClass}
+                  required
                 />
               </div>
 
-              {/* Contact Info */}
+              {/* CUSTOMER DETAILS */}
               <div className="space-y-4 pt-2">
+                <h4 className="text-sm font-extrabold uppercase text-[#293241] border-b border-black/20 pb-2">
+                  Your Contact Details
+                </h4>
+
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">Full Name *</label>
-                  <input 
-                    type="text" 
-                    name="full_name" 
-                    required 
+                  <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
+                    Full Name *
+                  </label>
+
+                  <input
+                    type="text"
+                    name="full_name"
+                    required
                     value={formData.full_name}
                     onChange={handleInputChange}
-                    className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 outline-none focus:shadow-[3px_3px_0px_#0A0A0A] transition-all"
+                    className={inputClass}
                   />
                 </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">Phone Number *</label>
-                    <input 
-                      type="tel" 
-                      name="phone_number" 
-                      required 
+                    <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
+                      Phone Number *
+                    </label>
+
+                    <input
+                      type="tel"
+                      name="phone_number"
+                      required
                       value={formData.phone_number}
                       onChange={handleInputChange}
-                      className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 outline-none focus:shadow-[3px_3px_0px_#0A0A0A] transition-all"
+                      className={inputClass}
                     />
                   </div>
+
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">Email (Optional)</label>
-                    <input 
-                      type="email" 
-                      name="email" 
+                    <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
+                      Email (Optional)
+                    </label>
+
+                    <input
+                      type="email"
+                      name="email"
                       value={formData.email}
                       onChange={handleInputChange}
-                      className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 outline-none focus:shadow-[3px_3px_0px_#0A0A0A] transition-all"
+                      className={inputClass}
                     />
                   </div>
                 </div>
+
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#293241] mb-2">Delivery Address *</label>
-                  <textarea 
-                    name="delivery_address" 
-                    required 
+                  <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
+                    Delivery Address *
+                  </label>
+
+                  <textarea
+                    name="delivery_address"
+                    required
                     rows={3}
                     value={formData.delivery_address}
                     onChange={handleInputChange}
-                    className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 outline-none focus:shadow-[3px_3px_0px_#0A0A0A] transition-all resize-none"
+                    className={`${inputClass} resize-none`}
                   />
                 </div>
               </div>
 
-              {/* Total & Submit */}
-              <div className="flex items-center justify-between pt-4 border-t-2 border-[#0A0A0A]">
-                <div>
-                  <p className="text-xs font-bold uppercase text-[#0A0A0A]/60">Total</p>
-                  <p className="text-2xl font-extrabold text-[#293241]">₦{totalPrice.toLocaleString()}</p>
+              {/* ERROR MESSAGE */}
+              {errorMessage && (
+                <div className="bg-red-100 border-2 border-[#C62828] text-[#C62828] p-3 text-sm font-semibold">
+                  {errorMessage}
                 </div>
-                <button 
-                  type="submit" 
-                  disabled={loading}
-                  className="bg-[#C62828] text-white font-bold text-sm uppercase tracking-wider px-6 py-3 border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] hover:bg-[#293241] transition-colors disabled:opacity-50 flex items-center gap-2"
+              )}
+
+              {/* TOTAL */}
+              <div className="flex items-center justify-between pt-4 border-t-2 border-black gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase text-gray-500">
+                    Total
+                  </p>
+
+                  <p className="text-2xl font-extrabold text-[#293241]">
+                    ₦{totalPrice.toLocaleString('en-NG')}
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || !size || !color}
+                  className="bg-[#C62828] text-white font-bold text-sm uppercase px-5 py-3 border-2 border-black shadow-[4px_4px_0px_#000000] hover:bg-[#293241] transition-colors disabled:opacity-50 flex items-center gap-2"
                 >
                   {loading ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> Processing...
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Processing...
                     </>
                   ) : (
                     'Confirm Order'

@@ -244,7 +244,7 @@ function ImpactCounter({
 // --------------------------------------------------
 
 const IMPACT_IMAGES = {
-  left: 'https://res.cloudinary.com/drnrbfltr/image/upload/v1795690098/d0b7f9f2-9417-48a6-aae2-248099ba620a.png',
+  left: 'https://res.cloudinary.com/drnrbfltr/image/upload/v1795688034/IMG_2529_hnkwqy.jpg',
   middle:
     'https://res.cloudinary.com/drnrbfltr/image/upload/v1787303925/fe62afc0-901d-42c3-b6ee-f77a48c90108.png',
   right:
@@ -703,7 +703,7 @@ export default function HomePage() {
                     <br />
                     for{' '}
                     <span className="text-black">
-                      <ImpactCounter target={300} />
+                      <ImpactCounter target={500} />
                     </span>
                     <br />
                     people
@@ -719,7 +719,7 @@ export default function HomePage() {
             >
               <div className="h-[190px] sm:h-[220px] lg:h-full min-h-0 rounded-[20px] bg-[#DCE5E1] p-5 md:p-6 lg:p-5 xl:p-6 flex flex-col justify-between overflow-hidden">
                 <p className="text-[clamp(3.8rem,5.6vw,6rem)] leading-[0.9] font-extrabold tracking-[-0.075em] text-black font-['Bricolage_Grotesque'] tabular-nums">
-                  <ImpactCounter target={1500} />
+                  <ImpactCounter target={1700} />
                 </p>
 
                 <p className="text-base md:text-lg text-[#52616B] font-medium">

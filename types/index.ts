@@ -1,3 +1,4 @@
+
 export interface StoreProduct {
   id: string;
   title: string;
@@ -7,6 +8,10 @@ export interface StoreProduct {
   image_url: string;
   sizes: string[];
   colors: string[];
+
+  // Separate image URL for each available product colour.
+  color_images: Record<string, string> | null;
+
   is_available: boolean;
   created_at: string;
 }
