@@ -4,7 +4,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft,
   ArrowRight,
   Users,
   ShieldCheck,
@@ -96,14 +95,7 @@ const boardMembers: BoardMember[] = [
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787384970/90a0c337-4893-442e-8c08-5d792ad7e970.png',
     linkedin: '',
   },
-  {
-    name: 'Dr. Teresa Umanah, DBH, MSHP',
-    role: 'Member',
-    bio: 'Executive leader at Vista Del Mar Child and Family Services and Doctor of Behavioral Health specializing in integrated care, health equity, and developmental disabilities advocacy. Leverages extensive global healthcare research and high-impact advocacy experience to provide strategic governance and advance ELI7 Foundation programs.',
-    image:
-      'https://res.cloudinary.com/drnrbfltr/image/upload/v1787385089/75a74f4b-4268-4edd-aab2-cc0245ef49c3.png',
-    linkedin: 'https://www.linkedin.com/in/dr-teresa-u-bb6751b7/',
-  },
+
   {
     name: 'Laura Chappell',
     role: 'Member',
@@ -197,6 +189,15 @@ const teamMembers: TeamMember[] = [
     location: 'Nigeria',
     linkedin:
       'https://www.linkedin.com/in/king-evans-assist-you-222881428/',
+  },
+    {
+    name: 'Dr. Teresa Umanah, DBH, MSHP',
+    role: 'Member',
+    area: 'Health Equity & Disability Inclusion',
+    bio: 'Executive leader at Vista Del Mar Child and Family Services and Doctor of Behavioral Health specializing in integrated care, health equity, and developmental disabilities advocacy. Leverages extensive global healthcare research and high-impact advocacy experience to provide strategic governance and advance ELI7 Foundation programs.',
+    image:
+      'https://res.cloudinary.com/drnrbfltr/image/upload/v1787385089/75a74f4b-4268-4edd-aab2-cc0245ef49c3.png',
+    linkedin: 'https://www.linkedin.com/in/dr-teresa-u-bb6751b7/',
   },
 ];
 
@@ -292,7 +293,7 @@ function ProfileCard({
             onClick={() => setIsExpanded(true)}
             aria-expanded={isExpanded}
             aria-label={`View details about ${name}`}
-            className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/50 bg-white/20 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition-all duration-300 hover:bg-white hover:text-[#293241] group-hover:bg-white group-hover:text-[#293241]"
+            className="mt-4 inline-flex items-center gap-2 border-2 border-[#0A0A0A] bg-[#C62828] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A] transition-all duration-300 hover:bg-[#293241] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_#0A0A0A]"
           >
             <Eye className="h-3.5 w-3.5" />
             View Details
@@ -412,18 +413,6 @@ export default function TeamPage() {
     <main className="min-h-screen bg-transparent text-[#293241]">
 
       <div className="mx-auto max-w-7xl space-y-20 px-5 pb-20 pt-16 sm:px-6 md:pt-20 lg:pt-24">
-
-        {/* BACK NAVIGATION */}
-
-        <ScrollReveal variant="fade-up">
-          <Link
-            href="/about"
-            className="inline-flex items-center gap-2 text-sm font-bold text-[#293241] transition-colors hover:text-[#C62828]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to About Us
-          </Link>
-        </ScrollReveal>
 
         {/* PAGE INTRODUCTION */}
 

@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Target,
@@ -88,14 +88,6 @@ const boardMembers: BoardMember[] = [
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787384970/90a0c337-4893-442e-8c08-5d792ad7e970.png',
     linkedin: '',
-  },
-  {
-    name: 'Dr. Teresa Umanah, DBH, MSHP',
-    role: 'Member',
-    bio: 'Executive leader at Vista Del Mar Child and Family Services and Doctor of Behavioral Health specializing in integrated care, health equity, and developmental disabilities advocacy. Leverages extensive global healthcare research and high-impact advocacy experience to provide strategic governance and advance ELI7 Foundation programs.',
-    image:
-      'https://res.cloudinary.com/drnrbfltr/image/upload/v1787385089/75a74f4b-4268-4edd-aab2-cc0245ef49c3.png',
-    linkedin: 'https://www.linkedin.com/in/dr-teresa-u-bb6751b7/',
   },
   {
     name: 'Laura Chappell',
@@ -196,7 +188,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
             onClick={() => setIsExpanded(true)}
             aria-expanded={isExpanded}
             aria-label={`View details about ${member.name}`}
-            className="group/button mt-4 inline-flex items-center gap-2 rounded-full border border-white/50 bg-white/20 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition-all duration-300 hover:bg-white hover:text-[#293241] group-hover:bg-white group-hover:text-[#293241]"
+            className="mt-4 inline-flex items-center gap-2 border-2 border-[#0A0A0A] bg-[#C62828] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A] transition-all duration-300 hover:bg-[#293241] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_#0A0A0A]"
           >
             <Eye className="h-3.5 w-3.5" />
             View Details
@@ -279,6 +271,62 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
 ========================================================= */
 
 export default function AboutPage() {
+  const videoSectionRef = useRef<HTMLDivElement | null>(null);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+
+  // Start playback only after the video section has remained in view
+  // and the visitor has stopped scrolling for two full seconds.
+  useEffect(() => {
+    const section = videoSectionRef.current;
+    if (!section || isVideoPlaying) return;
+
+    let isInView = false;
+    let startTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const clearStartTimer = () => {
+      if (startTimer) {
+        clearTimeout(startTimer);
+        startTimer = undefined;
+      }
+    };
+
+    const schedulePlayback = () => {
+      clearStartTimer();
+      if (!isInView) return;
+
+      startTimer = setTimeout(() => {
+        setIsVideoPlaying(true);
+      }, 2000);
+    };
+
+    const handleScroll = () => {
+      // Every new scroll movement restarts the two-second waiting period.
+      if (isInView) schedulePlayback();
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isInView = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+
+        if (isInView) {
+          schedulePlayback();
+        } else {
+          clearStartTimer();
+        }
+      },
+      { threshold: [0, 0.5] }
+    );
+
+    observer.observe(section);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    return () => {
+      clearStartTimer();
+      observer.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [isVideoPlaying]);
+
   return (
     <div className="mx-auto max-w-7xl space-y-20 px-6 pb-20 pt-12 md:pt-16">
 
@@ -683,8 +731,48 @@ export default function AboutPage() {
 
         <ScrollReveal variant="fade-up">
           <div className="border-2 border-[#0A0A0A] bg-[#FFFFFE] p-4 shadow-[12px_12px_0px_#0A0A0A] md:p-8">
-            <div className="relative aspect-video w-full overflow-hidden border-2 border-[#0A0A0A] bg-[#293241] shadow-[6px_6px_0px_#0A0A0A]">
-              {/* Video temporarily removed. The card space is retained for future content. */}
+            <div
+              ref={videoSectionRef}
+              className="relative aspect-video w-full overflow-hidden border-2 border-[#0A0A0A] bg-[#293241] shadow-[6px_6px_0px_#0A0A0A]"
+            >
+              {isVideoPlaying ? (
+                <iframe
+                  className="absolute inset-0 h-full w-full"
+                  src="https://www.youtube-nocookie.com/embed/e_gyVhEeLIk?autoplay=1&playsinline=1&rel=0"
+                  title="ELI7 Foundation — A Commitment to SDG 3"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsVideoPlaying(true)}
+                  aria-label="Play the ELI7 Foundation impact video"
+                  className="group absolute inset-0 flex h-full w-full items-center justify-center overflow-hidden text-left focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-[-8px] focus-visible:outline-[#F4F1EA]"
+                >
+                  <img
+                    src="https://res.cloudinary.com/drnrbfltr/image/upload/v1795833725/c5f0e467-25e1-4f8f-b87a-5aee45850481.png"
+                    alt="Preview of the ELI7 Foundation SDG 3 commitment video"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                    loading="lazy"
+                  />
+                  <span className="absolute inset-0 bg-[#0A0A0A]/30 transition-colors duration-300 group-hover:bg-[#0A0A0A]/45" />
+                  <span className="relative z-10 flex h-16 w-16 items-center justify-center border-2 border-[#0A0A0A] bg-[#00897B] text-white shadow-[5px_5px_0px_#0A0A0A] transition-all duration-300 group-hover:-translate-y-1 group-hover:bg-[#C62828] group-hover:shadow-[7px_7px_0px_#0A0A0A] sm:h-20 sm:w-20">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                      className="ml-1 h-7 w-7 sm:h-9 sm:w-9"
+                    >
+                      <path d="M8 5.14v13.72c0 .78.85 1.26 1.52.86l11.1-6.86a1 1 0 0 0 0-1.72L9.52 4.28A1 1 0 0 0 8 5.14Z" />
+                    </svg>
+                  </span>
+                  <span className="absolute bottom-4 left-4 z-10 border-2 border-[#0A0A0A] bg-[#F4F1EA] px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#293241] shadow-[3px_3px_0px_#0A0A0A] sm:bottom-6 sm:left-6 sm:text-xs">
+                    Watch Our Impact Story
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </ScrollReveal>

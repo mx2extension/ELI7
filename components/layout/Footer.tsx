@@ -269,6 +269,11 @@ export default function Footer() {
                 Impact
               </Link>
             </li>
+                        <li>
+              <Link href="/store" className="hover:underline text-[#FFFFFE]/90">
+                Store
+              </Link>
+            </li>
           </ul>
         </div>
 
@@ -299,8 +304,8 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/store" className="hover:underline text-[#FFFFFE]/90">
-                Store
+              <Link href="/careers" className="hover:underline text-[#FFFFFE]/90">
+                Careers
               </Link>
             </li>
             <li>

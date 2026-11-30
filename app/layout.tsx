@@ -23,7 +23,7 @@ const bricolageGrotesque = Bricolage_Grotesque({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.eli7foundation.org'),
+  metadataBase: new URL('https://eli7foundation.org'),
   title: {
     default: 'ELI7 Foundation — We are a dedicated women-led organization building a framework where vulnerable populations, persons with disabilities, and underserved communities thrive as equal participants in society—especially women and girls—through education, health, economic empowerment and protection. Through your support, we break barriers and build sustainable futures across Nigeria.',
     template: '%s | ELI7 Foundation',
@@ -73,7 +73,7 @@ keywords: [
   openGraph: {
     type: 'website',
     locale: 'en_NG',
-    url: 'https://www.eli7foundation.org',
+    url: 'https://eli7foundation.org',
     title: 'ELI7 Foundation — Women-led. Youth-centred. Unapologetic.',
     description: 'Extend Love Initiative Humanitarian Foundation - Women-led foundation strategically empowering communities, women, young girls, children, and persons with disabilities through sustainable structures, advocacy, healthcare, and education across Bauchi State and Nigeria.',
     siteName: 'ELI7 Foundation',
@@ -92,11 +92,39 @@ keywords: [
     description: 'Extend Love Initiative Humanitarian Foundation - Women-led foundation strategically empowering communities, women, young girls, children, and persons with disabilities through sustainable structures, advocacy, healthcare, and education across Bauchi State and Nigeria.',
     images: ['/logo.png'],
   },
+
+  // Favicon and device icons
   icons: {
-    icon: '/logo.png',
-    shortcut: '/logo.png',
-    apple: '/logo.png',
+    icon: [
+      {
+        url: '/favicon.ico',
+      },
+      {
+        url: '/favicon-16x16.png',
+        type: 'image/png',
+        sizes: '16x16',
+      },
+      {
+        url: '/favicon-32x32.png',
+        type: 'image/png',
+        sizes: '32x32',
+      },
+      {
+        url: '/favicon-48x48.png',
+        type: 'image/png',
+        sizes: '48x48',
+      },
+    ],
+    shortcut: '/favicon.ico',
+    apple: [
+      {
+        url: '/apple-touch-icon.png',
+        type: 'image/png',
+        sizes: '180x180',
+      },
+    ],
   },
+
   robots: {
     index: true,
     follow: true,
@@ -119,8 +147,8 @@ export default function RootLayout({
     '@context': 'https://schema.org',
     '@type': 'NGO',
     name: 'Extend Love Initiative Humanitarian Foundation (ELI7 Foundation)',
-    url: 'https://www.eli7foundation.org',
-    logo: 'https://www.eli7foundation.org/logo.png',
+    url: 'https://eli7foundation.org',
+    logo: 'https://eli7foundation.org/logo.png',
     email: 'eli7foundation@gmail.com',
     telephone: '+2349017380098',
     address: {
@@ -129,7 +157,7 @@ export default function RootLayout({
       addressCountry: 'NG',
     },
     sameAs: [
-      'https://www.eli7foundation.org',
+      'https://eli7foundation.org',
     ],
   };
 
