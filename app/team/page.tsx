@@ -554,6 +554,62 @@ export default function TeamPage() {
 
         </section>
 
+        {/* OUR WIDER TEAM & VOLUNTEER NETWORK */}
+
+        <ScrollReveal variant="fade-up">
+          <section
+            id="our-wider-network"
+            className="relative overflow-hidden border-2 border-[#0A0A0A] bg-[#F4F5F2] p-7 shadow-[6px_6px_0px_#0A0A0A] md:p-10"
+          >
+            <div className="max-w-4xl">
+              <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#00897B]">
+                <Users className="h-4 w-4" />
+                Beyond the Profiles
+              </span>
+
+              <h2 className="mt-4 max-w-2xl text-2xl font-extrabold leading-tight font-['Bricolage_Grotesque'] md:text-3xl">
+                A Much Bigger Community, Working Towards One Mission.
+              </h2>
+
+              <p className="mt-5 text-sm leading-[1.9] text-[#414141] md:text-base">
+                The individuals featured on this page represent selected members
+                of our leadership and team whose profiles and responsibilities
+                have been published on our website. They do not constitute the
+                entirety of the people who contribute to or work alongside ELI7
+                Foundation.
+              </p>
+
+              <p className="mt-4 text-sm leading-[1.9] text-[#414141] md:text-base">
+                Beyond our published team profiles, we have a wider community
+                of over 1,000 people, alongside volunteers registered on our
+                platform and individuals who support our programmes, outreach
+                activities and other initiatives. Our volunteer network and
+                working community extend far beyond the names currently featured
+                here.
+              </p>
+
+              <p className="mt-4 text-sm leading-[1.9] text-[#414141] md:text-base">
+                Our website profiles are updated progressively as we document
+                the people serving in various capacities across the Foundation.
+                Consequently, this page should not be regarded as a complete
+                listing of our personnel, volunteers or wider support network.
+              </p>
+
+              <div className="mt-7 border-l-4 border-[#00897B] bg-white p-5">
+                <p className="text-sm font-bold text-[#293241]">
+                  Interested in learning more about our wider team?
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[#414141]">
+                  Organisations, institutional partners and other interested
+                  stakeholders may contact us to request further information
+                  about our team structure, volunteer community and wider
+                  implementation network.
+                </p>
+              </div>
+            </div>
+          </section>
+        </ScrollReveal>
+
         {/* CLOSING CTA */}
 
         <ScrollReveal variant="fade-up">

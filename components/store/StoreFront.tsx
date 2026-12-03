@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { StoreProduct } from '@/types';
 import { ShoppingBag } from 'lucide-react';
 import CheckoutModal from './CheckoutModal';
@@ -31,6 +32,7 @@ export default function StoreFront({
   products: StoreProduct[];
 }) {
   const [activeCategory, setActiveCategory] = useState('all');
+
   const [selectedProduct, setSelectedProduct] =
     useState<StoreProduct | null>(null);
 
@@ -71,6 +73,7 @@ export default function StoreFront({
         {categories.map((cat) => (
           <button
             key={cat.key}
+            type="button"
             onClick={() => setActiveCategory(cat.key)}
             className={`px-5 py-2.5 text-sm font-bold uppercase tracking-wider border-2 border-black transition-all shadow-[3px_3px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
               activeCategory === cat.key
@@ -107,8 +110,12 @@ export default function StoreFront({
                 key={product.id}
                 className="bg-[#F4F1EA] border-2 border-black shadow-[6px_6px_0px_#000000] flex flex-col overflow-hidden hover:-translate-y-1 transition-transform"
               >
-                {/* PRODUCT IMAGE */}
-                <div className="aspect-square border-b-2 border-black bg-white overflow-hidden relative">
+                {/* PRODUCT IMAGE - OPENS INDIVIDUAL PRODUCT PAGE */}
+                <Link
+                  href={`/store/${product.id}`}
+                  className="block aspect-square border-b-2 border-black bg-white overflow-hidden relative"
+                  aria-label={`View ${product.title}`}
+                >
                   <img
                     key={currentImage}
                     src={currentImage}
@@ -129,13 +136,18 @@ export default function StoreFront({
                       {selectedColor}
                     </span>
                   )}
-                </div>
+                </Link>
 
                 {/* PRODUCT DETAILS */}
                 <div className="p-5 flex flex-col flex-grow justify-between gap-5">
                   <div>
                     <h3 className="text-xl font-extrabold text-[#293241] leading-tight">
-                      {product.title}
+                      <Link
+                        href={`/store/${product.id}`}
+                        className="hover:text-[#008066] transition-colors"
+                      >
+                        {product.title}
+                      </Link>
                     </h3>
 
                     <p className="text-black/60 text-sm mt-2 line-clamp-2">
@@ -213,6 +225,7 @@ export default function StoreFront({
                     </span>
 
                     <button
+                      type="button"
                       onClick={() => setSelectedProduct(product)}
                       disabled={
                         !product.colors?.length ||
