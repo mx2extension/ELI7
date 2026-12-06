@@ -1,8 +1,6 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import {
   Heart,
@@ -15,6 +13,7 @@ import {
   CheckCircle2,
   Loader2,
   AlertCircle,
+  Repeat,
 } from 'lucide-react';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -22,11 +21,13 @@ const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-declare global {
-  interface Window {
-    FlutterwaveCheckout?: (config: any) => void;
-  }
-}
+const PAYMENT_LOGOS_URL =
+  'https://res.cloudinary.com/drnrbfltr/image/upload/v1796531107/Payment_Logos__Flutterwave_Mastercard_Visa_Verve_cenbcx.png';
+
+const ZENITH_LOGO_URL =
+  'https://res.cloudinary.com/drnrbfltr/image/upload/v1796530931/Dynamic_Gray_and_Red_Z_Emblem_lrhurl.png';
+
+const MIN_NGN_AMOUNT = 500;
 
 type DonationSettings = {
   support_email: string;
@@ -37,6 +38,35 @@ type DonationSettings = {
   usd_account_name: string;
   usd_account: string;
 };
+
+type CheckoutCurrency = 'NGN' | 'USD' | 'GBP';
+
+type BillingFrequency =
+  | 'one_time'
+  | 'daily'
+  | 'weekly'
+  | 'monthly'
+  | 'bi_annually'
+  | 'annually';
+
+const FREQUENCY_OPTIONS: {
+  id: BillingFrequency;
+  label: string;
+  suffix: string;
+  adverb: string;
+}[] = [
+  { id: 'one_time', label: 'One-Time', suffix: '', adverb: '' },
+  { id: 'daily', label: 'Daily', suffix: ' / day', adverb: 'daily' },
+  { id: 'weekly', label: 'Weekly', suffix: ' / week', adverb: 'weekly' },
+  { id: 'monthly', label: 'Monthly', suffix: ' / month', adverb: 'monthly' },
+  {
+    id: 'bi_annually',
+    label: 'Bi-Annually',
+    suffix: ' / 6 months',
+    adverb: 'every 6 months (bi-annually)',
+  },
+  { id: 'annually', label: 'Annually', suffix: ' / year', adverb: 'annually' },
+];
 
 const emptySettings: DonationSettings = {
   support_email: '',
@@ -49,7 +79,6 @@ const emptySettings: DonationSettings = {
 };
 
 export default function DonatePage() {
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'online' | 'transfer'>('online');
 
   // SETTINGS FETCHED FROM SUPABASE
@@ -59,8 +88,12 @@ export default function DonatePage() {
 
   const supportEmail = settings.support_email;
 
-  // ONLINE DONATION
-  const [currency, setCurrency] = useState<'NGN' | 'USD' | 'GBP'>('NGN');
+  // ONLINE DONATION (NGN ACTIVE; USD & GBP SHOW CURRENTLY UNAVAILABLE)
+  const [currency] = useState<'NGN'>('NGN');
+  const [unavailableCurrencyNotice, setUnavailableCurrencyNotice] = useState<
+    'USD' | 'GBP' | null
+  >(null);
+  const [frequency, setFrequency] = useState<BillingFrequency>('one_time');
   const [amount, setAmount] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -110,16 +143,6 @@ export default function DonatePage() {
     }
 
     loadUser();
-
-    if (!document.getElementById('flutterwave-script')) {
-      const script = document.createElement('script');
-
-      script.src = 'https://checkout.flutterwave.com/v3.js';
-      script.async = true;
-      script.id = 'flutterwave-script';
-
-      document.body.appendChild(script);
-    }
   }, []);
 
   // ==========================================
@@ -188,112 +211,100 @@ export default function DonatePage() {
   }
 
   // ==========================================
-  // ONLINE DONATION / FLUTTERWAVE
+  // CURRENCY SELECTION HANDLER
+  // ==========================================
+
+  function handleCurrencyClick(selected: CheckoutCurrency) {
+    if (selected === 'NGN') {
+      setUnavailableCurrencyNotice(null);
+      return;
+    }
+
+    setUnavailableCurrencyNotice(selected);
+  }
+
+  // ==========================================
+  // ONLINE DONATION / PAYSTACK
   // ==========================================
 
   async function handleOnlineDonate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (!amount || !fullName || !email) {
+    const numericAmount = Number(amount);
+
+    if (!amount || !fullName.trim() || !email.trim()) {
       alert('Please fill in all required fields.');
       return;
     }
 
-    if (!window.FlutterwaveCheckout) {
-      alert('Payment gateway is still loading. Please wait and try again.');
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      alert('Please enter a valid donation amount.');
+      return;
+    }
+
+    if (numericAmount < MIN_NGN_AMOUNT) {
+      alert(
+        `The minimum Paystack donation in Naira is ₦${MIN_NGN_AMOUNT.toLocaleString()}.`
+      );
       return;
     }
 
     setIsProcessing(true);
 
     try {
-      const { data, error } = await supabase
-        .from('donations')
-        .insert([
-          {
-            donor_name: fullName,
-            email,
-            phone,
-            amount: parseFloat(amount),
-            currency,
-            purpose,
-            payment_status: 'pending',
-          },
-        ])
-        .select('id')
-        .single();
-
-      if (error) throw error;
-
-      const donationId = data?.id;
-
-      const txRef = `txn-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-
-      window.FlutterwaveCheckout({
-        public_key: process.env.NEXT_PUBLIC_FLW_PUBLIC_KEY!,
-
-        tx_ref: txRef,
-
-        amount: parseFloat(amount),
-        currency,
-
-        payment_options: 'card, banktransfer, ussd',
-
-        customer: {
-          email,
-          phonenumber: phone,
-          name: fullName,
-        },
-
-        customizations: {
-          title: 'ELI7 Foundation',
-          description: purpose || 'Foundation Donation',
-          logo: 'https://www.mx2bdi.com/eli7foundation/logo.png',
-        },
-
-        callback: async (response: any) => {
-          if (response.status === 'successful') {
-            if (donationId) {
-              await supabase
-                .from('donations')
-                .update({
-                  payment_status: 'paid',
-                  transaction_id: response.transaction_id,
-                })
-                .eq('id', donationId);
-            }
-
-            // Keep the confirmed donation details for the thank-you page.
-            // sessionStorage is limited to this browser tab and is not used
-            // as a substitute for the database payment record.
-            sessionStorage.setItem(
-              'eli7_successful_donation',
-              JSON.stringify({
-                donorName: fullName,
-                amount: Number(amount),
-                currency,
-                purpose,
-                transactionId: response.transaction_id
-                  ? String(response.transaction_id)
-                  : txRef,
-                completedAt: new Date().toISOString(),
-              })
-            );
-
-            router.push('/thank-you');
-          } else {
-            alert('Payment was not completed. Please try again.');
-          }
-
-          setIsProcessing(false);
-        },
-
-        onclose: () => {
-          setIsProcessing(false);
-        },
+      const response = await fetch('/api/paystack/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          donorName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          amount: numericAmount,
+          currency,
+          frequency,
+          purpose: purpose.trim() || 'General Foundation Support',
+        }),
       });
+
+      const responseText = await response.text();
+      let result: any = {};
+
+      if (responseText.trim()) {
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          console.error(
+            'Paystack API returned a non-JSON response:',
+            responseText
+          );
+
+          throw new Error(
+            `The payment service returned an invalid response (HTTP ${response.status}). Please try again or contact support.`
+          );
+        }
+      } else {
+        console.error(
+          'Paystack API returned an empty response:',
+          response.status
+        );
+
+        throw new Error(
+          `The payment service returned an empty response (HTTP ${response.status}). Please try again or contact support.`
+        );
+      }
+
+      if (!response.ok || !result.authorization_url) {
+        throw new Error(
+          result.error ||
+            result.message ||
+            'Unable to initialize Paystack payment.'
+        );
+      }
+
+      window.location.assign(result.authorization_url);
     } catch (err: any) {
-      alert('Error recording donation: ' + err.message);
+      console.error('Paystack initialization error:', err);
+      alert(err.message || 'Unable to start payment. Please try again.');
       setIsProcessing(false);
     }
   }
@@ -340,22 +351,22 @@ export default function DonatePage() {
   }
 
   // ==========================================
-  // CURRENCY HELPERS
+  // CURRENCY & FREQUENCY HELPERS
   // ==========================================
 
-  const getSymbol = () => {
-    if (currency === 'NGN') return '₦';
-    if (currency === 'USD') return '$';
-    return '£';
-  };
+  const getSymbol = () => '₦';
 
-  const getPresets = () => {
-    if (currency === 'NGN') {
-      return ['10000', '50000', '250000', '500000', '1000000'];
-    }
+  const getPresets = () => [
+    '10000',
+    '50000',
+    '250000',
+    '500000',
+    '1000000',
+  ];
 
-    return ['50', '100', '250', '500', '1000'];
-  };
+  const selectedFrequencyOption =
+    FREQUENCY_OPTIONS.find((item) => item.id === frequency) ||
+    FREQUENCY_OPTIONS[0];
 
   // ==========================================
   // STYLING
@@ -381,6 +392,7 @@ export default function DonatePage() {
     accountNumber,
     field,
     currencyLabel,
+    bankLogoUrl,
   }: {
     title: string;
     bankName: string;
@@ -388,12 +400,17 @@ export default function DonatePage() {
     accountNumber: string;
     field: string;
     currencyLabel: string;
+    bankLogoUrl?: string;
   }) {
     const isComplete = Boolean(
       bankName.trim() &&
         accountName.trim() &&
         accountNumber.trim()
     );
+
+    const resolvedLogo =
+      bankLogoUrl ||
+      (bankName.toLowerCase().includes('zenith') ? ZENITH_LOGO_URL : undefined);
 
     return (
       <div className="border-2 border-[#0A0A0A] p-5 bg-transparent space-y-4 shadow-[4px_4px_0px_#0A0A0A]">
@@ -423,9 +440,18 @@ export default function DonatePage() {
                 Bank Name
               </p>
 
-              <p className="font-extrabold text-lg text-[#293241]">
-                {bankName}
-              </p>
+              <div className="flex items-center gap-2.5">
+                {resolvedLogo && (
+                  <img
+                    src={resolvedLogo}
+                    alt={`${bankName} logo`}
+                    className="w-7 h-7 object-contain shrink-0"
+                  />
+                )}
+                <p className="font-extrabold text-lg text-[#293241]">
+                  {bankName}
+                </p>
+              </div>
             </div>
 
             <div>
@@ -573,43 +599,7 @@ export default function DonatePage() {
 
           <div className={`${sectionStyle} space-y-8`}>
 
-            {/* TEMPORARY MENSTRUAL HEALTH OUTREACH PAYMENT */}
-
-            <div className="border-2 border-[#0A0A0A] p-5 md:p-6 bg-transparent shadow-[4px_4px_0px_#0A0A0A] space-y-5">
-
-              <div className="flex items-center gap-2">
-                <Heart className="w-5 h-5 text-[#C62828]" />
-
-                <h2 className="text-lg md:text-xl font-bold font-['Bricolage_Grotesque'] text-[#293241]">
-                  Support Our Menstrual Health Outreach
-                </h2>
-              </div>
-
-              <p className="text-sm text-[#293241] font-medium leading-relaxed">
-                Help us reach 6,000 girls with menstrual health education,
-                support and essential resources. You can make your contribution
-                directly through our temporary secure Flutterwave payment link
-                below while our main online checkout is being set up.
-              </p>
-
-              <a
-                href="https://flutterwave.com/pay/eli7menstrualhealth6000girls"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-[#00897B] text-white font-bold py-4 px-6 border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] hover:bg-[#293241] hover:translate-x-[-2px] hover:translate-y-[-2px] transition-all uppercase text-xs sm:text-sm flex items-center justify-center gap-2"
-              >
-                <Heart className="w-5 h-5" />
-                Donate to Menstrual Health Outreach
-              </a>
-
-              <p className="text-xs text-[#293241] font-medium leading-relaxed">
-                You will be redirected to Flutterwave to complete your
-                contribution.
-              </p>
-
-            </div>
-
-            {/* EXISTING ONLINE DONATION FORM - RETAINED */}
+            {/* ONLINE DONATION FORM */}
 
             <div className="space-y-6">
 
@@ -617,7 +607,7 @@ export default function DonatePage() {
 
                 <h2 className="text-xl md:text-2xl font-bold font-['Bricolage_Grotesque'] text-[#293241] flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-[#C62828]" />
-                  Secure Instant Contribution
+                  Online Donation
                 </h2>
 
                 <div className="flex items-center gap-1.5 bg-transparent p-1.5 border-2 border-[#0A0A0A] overflow-x-auto">
@@ -626,31 +616,95 @@ export default function DonatePage() {
                     Currency:
                   </span>
 
-                  {(['NGN', 'USD', 'GBP'] as const).map((curr) => (
+                  {(['NGN', 'USD', 'GBP'] as const).map((curr) => {
+                    const isActiveCurrency = curr === 'NGN';
 
-                    <button
-                      key={curr}
-                      type="button"
-                      onClick={() => {
-                        setCurrency(curr);
-                        setAmount('');
-                      }}
-                      className={`px-2.5 py-1.5 text-xs font-bold uppercase border border-[#0A0A0A] transition-all ${
-                        currency === curr
-                          ? 'bg-[#C62828] text-white shadow-[2px_2px_0px_#0A0A0A]'
-                          : 'bg-transparent text-[#293241] hover:bg-[#F4F1EA]'
-                      }`}
-                    >
-                      {curr}
-                    </button>
-
-                  ))}
+                    return (
+                      <button
+                        key={curr}
+                        type="button"
+                        onClick={() => handleCurrencyClick(curr)}
+                        aria-pressed={isActiveCurrency}
+                        className={`px-2.5 py-1.5 text-xs font-bold uppercase border border-[#0A0A0A] transition-all ${
+                          isActiveCurrency
+                            ? 'bg-[#C62828] text-white shadow-[2px_2px_0px_#0A0A0A]'
+                            : unavailableCurrencyNotice === curr
+                              ? 'bg-[#F4F1EA] text-[#293241] opacity-75'
+                              : 'bg-transparent text-[#293241] opacity-65 hover:opacity-100'
+                        }`}
+                      >
+                        {curr}
+                      </button>
+                    );
+                  })}
 
                 </div>
 
               </div>
 
-              <form onSubmit={handleOnlineDonate} className="space-y-6">
+              {unavailableCurrencyNotice && (
+                <div className="border-2 border-[#0A0A0A] bg-[#F4F1EA] p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <AlertCircle className="w-5 h-5 text-[#C62828] shrink-0" />
+                    <p className="text-xs sm:text-sm font-bold text-[#293241]">
+                      {unavailableCurrencyNotice} online checkout is currently
+                      unavailable. Only NGN (₦) is active right now.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setUnavailableCurrencyNotice(null)}
+                    className="text-xs font-bold uppercase underline text-[#293241] shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              <form id="online-donation-form" onSubmit={handleOnlineDonate} className="space-y-6">
+
+                {/* FREQUENCY SELECTOR */}
+
+                <div>
+
+                  <label className={labelStyle}>
+                    Giving Frequency
+                  </label>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+
+                    {FREQUENCY_OPTIONS.map((item) => (
+
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setFrequency(item.id)}
+                        className={`py-3 px-2 border-2 border-[#0A0A0A] font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 ${
+                          frequency === item.id
+                            ? 'bg-[#293241] text-white shadow-[2px_2px_0px_#0A0A0A]'
+                            : 'bg-transparent text-[#293241] hover:bg-[#F4F1EA]'
+                        }`}
+                      >
+                        {item.id !== 'one_time' && (
+                          <Repeat className="w-3.5 h-3.5 text-[#00897B]" />
+                        )}
+                        {item.label}
+                      </button>
+
+                    ))}
+
+                  </div>
+
+                  {frequency !== 'one_time' && (
+                    <p className="text-xs text-[#293241] font-medium mt-2">
+                      Your card will be automatically charged{' '}
+                      <strong>{selectedFrequencyOption.adverb}</strong>{' '}
+                      in NGN. Recurring card payments require a card supporting auto-debit
+                      and can be cancelled anytime.
+                    </p>
+                  )}
+
+                </div>
 
                 {/* AMOUNT */}
 
@@ -683,8 +737,8 @@ export default function DonatePage() {
 
                   <input
                     type="number"
-                    min="1"
-                    placeholder={`Custom ${currency} amount...`}
+                    min={MIN_NGN_AMOUNT}
+                    placeholder={`Custom NGN amount (min ₦${MIN_NGN_AMOUNT.toLocaleString()})...`}
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     className={inputStyle}
@@ -760,14 +814,37 @@ export default function DonatePage() {
 
                 </div>
 
+                <p className="text-xs text-[#293241] font-medium leading-relaxed">
+                  Payments are securely processed by Paystack in Nigerian Naira (NGN).
+                  For international USD wire transfers, switch to the Bank Transfer tab.
+                </p>
+
+                {/* SECURED BY PAYSTACK BADGE */}
+                <div className="border-2 border-[#0A0A0A] bg-[#F4F1EA] p-4 shadow-[4px_4px_0px_#0A0A0A] space-y-3">
+                  <p className="text-center text-xs font-bold text-[#293241] tracking-wide">
+                    Secured by{' '}
+                    <span className="font-extrabold text-sm tracking-tight text-[#0A0A0A]">
+                      paystack
+                    </span>
+                  </p>
+
+                  <div className="flex items-center justify-center">
+                    <img
+                      src={PAYMENT_LOGOS_URL}
+                      alt="Secured by Paystack - Accepted payment methods"
+                      className="h-7 sm:h-8 w-auto object-contain"
+                    />
+                  </div>
+                </div>
+
                 <button
                   type="submit"
                   disabled={isProcessing}
                   className="w-full bg-[#C62828] text-white font-bold py-4 px-6 border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] hover:bg-[#293241] hover:translate-x-[-2px] hover:translate-y-[-2px] transition-all uppercase text-xs sm:text-sm disabled:opacity-50"
                 >
                   {isProcessing
-                    ? 'Initializing Gateway...'
-                    : `Proceed to Pay ${getSymbol()}${amount ? Number(amount).toLocaleString() : '0'}`}
+                    ? 'Connecting to Paystack...'
+                    : `Proceed to Pay ${getSymbol()}${amount ? Number(amount).toLocaleString() : '0'}${selectedFrequencyOption.suffix}`}
                 </button>
 
               </form>
@@ -843,6 +920,7 @@ export default function DonatePage() {
                   accountName={settings.ngn_account_name}
                   accountNumber={settings.ngn_account}
                   field="ngn"
+                  bankLogoUrl={ZENITH_LOGO_URL}
                 />
 
                 {/* USD ACCOUNT */}

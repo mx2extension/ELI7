@@ -189,8 +189,32 @@ export default function Navbar() {
     <>
       <header className="relative z-50 bg-[#FFFFFE] border-b-2 border-[#0A0A0A]">
 
+        {/* CHRISTMAS GARLAND - DECORATIVE SEASONAL OVERLAY */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-20 sm:h-[88px] overflow-hidden"
+          aria-hidden="true"
+        >
+          <img
+            src="https://res.cloudinary.com/drnrbfltr/image/upload/v1796390711/Festive_Christmas_Garland_Header_ccwuhn.png"
+            alt=""
+            className="h-full w-full object-fill"
+          />
+        </div>
+
+        {/* SANTA WALKING ACROSS THE HEADER */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 sm:h-[88px] overflow-hidden"
+          aria-hidden="true"
+        >
+          <img
+            src="/santa-walking.gif"
+            alt=""
+            className="eli7-santa-walker absolute bottom-0 left-0 h-[54px] w-[42px] sm:h-[72px] sm:w-[56px] object-contain"
+          />
+        </div>
+
         {/* MAIN HEADER */}
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-20 flex items-center justify-between gap-2">
+        <div className="relative z-[2] max-w-7xl mx-auto px-3 sm:px-6 min-h-20 flex items-center justify-between gap-2">
 
           {/* LOGO */}
           <Link
@@ -481,6 +505,33 @@ export default function Navbar() {
 
       {/* GOOGLE TRANSLATE STYLING */}
       <style jsx global>{`
+        @keyframes eli7-santa-walk-across {
+          0% {
+            transform: translateX(-90px);
+          }
+          100% {
+            transform: translateX(calc(100vw + 100px));
+          }
+        }
+
+        .eli7-santa-walker {
+          animation: eli7-santa-walk-across 32s linear infinite;
+          will-change: transform;
+        }
+
+        @media (max-width: 640px) {
+          .eli7-santa-walker {
+            animation-duration: 24s;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .eli7-santa-walker {
+            animation: none;
+            transform: translateX(12px);
+          }
+        }
+
         .gtranslate_wrapper {
           display: flex !important;
           align-items: center !important;

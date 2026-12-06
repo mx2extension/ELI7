@@ -94,9 +94,20 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-[#293241] text-[#FFFFFE] border-t-2 border-[#0A0A0A] mt-20 relative">
+    <footer className="bg-[#293241] text-[#FFFFFE] border-t-2 border-[#0A0A0A] mt-20 relative overflow-hidden">
+      {/* Seasonal Christmas decoration - transparent image, kept in its natural aspect ratio */}
+      <div className="w-full pointer-events-none" aria-hidden="true">
+        <img
+          src="https://res.cloudinary.com/drnrbfltr/image/upload/v1796392569/ef0653bf-a701-4c9f-93cf-60de9f23ee01.png"
+          alt=""
+          className="block w-full h-auto"
+          loading="lazy"
+          draggable={false}
+        />
+      </div>
+
       {/* Message & Envelope Graphic */}
-      <div className="max-w-7xl mx-auto px-6 pt-20">
+      <div className="max-w-7xl mx-auto px-6 pt-8 md:pt-10">
         <div className="flex justify-center mb-16">
           <div className="relative w-full max-w-2xl flex flex-col items-center">
             {/* Expandable Letter */}
