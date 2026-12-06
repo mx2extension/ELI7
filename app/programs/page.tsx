@@ -1,12 +1,22 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
-import { Program } from '@/types/database';
-import { ArrowUpRight, PlayCircle } from 'lucide-react';
+import type { ExtendedProgram } from '@/types/programs';
 
-async function getPrograms(): Promise<Program[]> {
+import {
+  ArrowUpRight,
+  PlayCircle,
+  Globe2,
+  MapPin,
+  Layers,
+} from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
+
+async function getPrograms(): Promise<ExtendedProgram[]> {
   const { data, error } = await supabase
     .from('programs')
     .select('*')
+    .eq('is_published', true)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -14,7 +24,7 @@ async function getPrograms(): Promise<Program[]> {
     return [];
   }
 
-  return data || [];
+  return (data || []) as ExtendedProgram[];
 }
 
 export default async function ProgramsPage() {
@@ -25,7 +35,9 @@ export default async function ProgramsPage() {
       <div className="max-w-7xl mx-auto px-6 py-16">
 
         {/* Introduction */}
+
         <section className="mb-12">
+
           <span className="text-[#C62828] font-bold text-xs tracking-widest uppercase">
             Learn. Participate. Make an Impact.
           </span>
@@ -42,19 +54,23 @@ export default async function ProgramsPage() {
           </p>
 
           <details className="group mt-5 max-w-3xl">
+
             <summary className="cursor-pointer list-none inline-flex items-center gap-2 font-bold text-[#C62828] hover:underline">
               <span className="group-open:hidden">
                 See more about our work
               </span>
+
               <span className="hidden group-open:inline">
                 See less
               </span>
+
               <span className="text-lg group-open:rotate-180 transition-transform">
                 ↓
               </span>
             </summary>
 
             <div className="pt-5 space-y-4 text-[#0A0A0A] font-medium leading-relaxed">
+
               <p>
                 At ELI7 Foundation, we believe development should include
                 everyone. For too long, support for persons with disabilities
@@ -89,13 +105,17 @@ export default async function ProgramsPage() {
                 opportunity to be fully included, both offline and in the
                 digital world.
               </p>
+
             </div>
           </details>
         </section>
 
         {/* Programmes */}
+
         <section>
+
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-8">
+
             <div>
               <span className="text-[#00897B] font-bold text-xs tracking-widest uppercase">
                 Explore and Discover
@@ -109,22 +129,31 @@ export default async function ProgramsPage() {
             <p className="text-sm text-[#0A0A0A] font-medium">
               Discover our activities, conversations and initiatives.
             </p>
+
           </div>
 
           {programs.length > 0 ? (
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-              {programs.map((program) => (
-                <article key={program.id} className="group flex flex-col">
-                  <Link
-                    href={`/programs/${program.slug}`}
-                    className="block"
-                    aria-label={`View ${program.title}`}
-                  >
+
+              {programs.map(program => (
+
+                <Link
+                  key={program.id}
+                  href={`/programs/${program.slug}`}
+                  className="group flex flex-col"
+                  aria-label={`View ${program.title}`}
+                >
+
+                  <article className="flex flex-col h-full">
+
                     <div className="relative aspect-[16/10] overflow-hidden border-2 border-[#0A0A0A] bg-[#F4F1EA]">
+
                       {program.hero_image ? (
                         <img
                           src={program.hero_image}
-                          alt={program.title}
+                          alt={program.hero_image_alt || program.title}
+                          loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       ) : (
@@ -136,35 +165,64 @@ export default async function ProgramsPage() {
                       <div className="absolute top-3 left-3 bg-[#C62828] text-white text-xs font-bold uppercase tracking-wide px-3 py-2 border border-[#0A0A0A]">
                         {program.category}
                       </div>
+
                     </div>
-                  </Link>
 
-                  <div className="pt-5 flex flex-col flex-1">
-                    <h3 className="text-xl md:text-2xl font-bold font-['Bricolage_Grotesque'] text-[#0A0A0A] leading-snug mb-3">
-                      {program.title}
-                    </h3>
+                    <div className="pt-5 flex flex-col flex-1">
 
-                    <p className="text-sm text-[#0A0A0A] leading-relaxed mb-5">
-                      {program.short_description}
-                    </p>
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#00897B] mb-3">
 
-                    <div className="mt-auto pt-4 border-t border-[#0A0A0A]/20">
-                      <Link
-                        href={`/programs/${program.slug}`}
-                        className="inline-flex items-center gap-2 text-[#C62828] font-bold text-sm hover:underline"
-                      >
-                        View Program
-                        <ArrowUpRight className="w-4 h-4" />
-                      </Link>
+                        {program.delivery_mode && (
+                          <span className="inline-flex items-center gap-1 capitalize">
+
+                            {program.delivery_mode === 'online' ? (
+                              <Globe2 className="w-3.5 h-3.5" />
+                            ) : program.delivery_mode === 'physical' ? (
+                              <MapPin className="w-3.5 h-3.5" />
+                            ) : (
+                              <Layers className="w-3.5 h-3.5" />
+                            )}
+
+                            {program.delivery_mode}
+
+                          </span>
+                        )}
+
+                        <span className="capitalize">
+                          {program.status}
+                        </span>
+
+                      </div>
+
+                      <h3 className="text-xl md:text-2xl font-bold font-['Bricolage_Grotesque'] text-[#0A0A0A] leading-snug mb-3 group-hover:text-[#C62828] transition-colors">
+                        {program.title}
+                      </h3>
+
+                      <p className="text-sm text-[#0A0A0A] leading-relaxed mb-5">
+                        {program.short_description}
+                      </p>
+
+                      <div className="mt-auto pt-4 border-t border-[#0A0A0A]/20">
+
+                        <span className="inline-flex items-center gap-2 text-[#C62828] font-bold text-sm group-hover:underline">
+                          View Program
+                          <ArrowUpRight className="w-4 h-4" />
+                        </span>
+
+                      </div>
+
                     </div>
-                  </div>
-                </article>
+                  </article>
+                </Link>
               ))}
             </div>
+
           ) : (
+
             <p className="py-10 text-[#0A0A0A] font-medium">
               Our programs are being updated. Please check back soon.
             </p>
+
           )}
         </section>
       </div>

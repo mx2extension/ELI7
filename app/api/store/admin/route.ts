@@ -1,0 +1,356 @@
+
+import { NextRequest, NextResponse } from 'next/server';
+
+import {
+  getStoreDatabase,
+  isStoreAdmin,
+  getVerificationUrl,
+  ORDER_STATUSES,
+} from '@/lib/store-server';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const headers = {
+  'Cache-Control': 'no-store',
+};
+
+function reply(data: unknown, status = 200) {
+  return NextResponse.json(data, { status, headers });
+}
+
+export async function GET() {
+  try {
+    if (!(await isStoreAdmin())) {
+      return reply({ error: 'Administrator access required.' }, 401);
+    }
+
+    const db = getStoreDatabase();
+
+    const [
+      products,
+      orders,
+      tracking,
+      releases,
+      items,
+      scans,
+    ] = await Promise.all([
+      db.from('store_products')
+        .select('*')
+        .order('created_at', { ascending: false }),
+
+      db.from('store_orders')
+        .select('*')
+        .order('created_at', { ascending: false }),
+
+      db.from('store_order_tracking')
+        .select('order_id, tracking_reference, order_status, updated_at'),
+
+      db.from('merchandise_releases')
+        .select('*')
+        .order('created_at', { ascending: false }),
+
+      db.from('merchandise_items')
+        .select('*')
+        .order('serial_number', { ascending: true }),
+
+      db.from('merchandise_scan_logs')
+        .select('*')
+        .order('scanned_at', { ascending: false })
+        .limit(200),
+    ]);
+
+    const failed = [
+      products,
+      orders,
+      tracking,
+      releases,
+      items,
+      scans,
+    ].find((result) => result.error);
+
+    if (failed?.error) throw failed.error;
+
+    return reply({
+      success: true,
+      products: products.data || [],
+      orders: (orders.data || []).map((order) => ({
+        ...order,
+        tracking: tracking.data?.find(
+          (entry) => entry.order_id === order.id
+        ) || null,
+      })),
+      releases: releases.data || [],
+      items: (items.data || []).map((item) => ({
+        ...item,
+        verification_url: getVerificationUrl(item.qr_token),
+      })),
+      scans: scans.data || [],
+    });
+  } catch (error) {
+    console.error('Store admin fetch failed:', error);
+
+    return reply({
+      error: 'Unable to load store administration data.',
+    }, 500);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    if (!(await isStoreAdmin())) {
+      return reply({ error: 'Administrator access required.' }, 401);
+    }
+
+    if (
+      request.headers.get('origin') !==
+      new URL(request.url).origin
+    ) {
+      return reply({ error: 'Invalid request origin.' }, 403);
+    }
+
+    const body = await request.json();
+    const db = getStoreDatabase();
+
+    const { action, id } = body;
+
+    switch (action) {
+      case 'save_product': {
+        const p = body.product;
+
+        if (
+          !p ||
+          typeof p.title !== 'string' ||
+          !p.title.trim() ||
+          !['t-shirts', 'sweatshirts', 'face-caps'].includes(p.category) ||
+          !Number.isFinite(Number(p.price)) ||
+          Number(p.price) <= 0 ||
+          !Array.isArray(p.sizes) ||
+          !p.sizes.length ||
+          !Array.isArray(p.colors) ||
+          !p.colors.length ||
+          !p.color_images
+        ) {
+          return reply({ error: 'Invalid product details.' }, 400);
+        }
+
+        const colorImages: Record<string, string> = {};
+
+        for (const color of p.colors) {
+          if (
+            typeof color !== 'string' ||
+            typeof p.color_images[color] !== 'string'
+          ) {
+            return reply({ error: 'Invalid colour image.' }, 400);
+          }
+
+          const url = new URL(p.color_images[color]);
+
+          if (!['https:', 'http:'].includes(url.protocol)) {
+            return reply({ error: 'Invalid image URL.' }, 400);
+          }
+
+          colorImages[color] = url.toString();
+        }
+
+        const product = {
+          title: p.title.trim(),
+          category: p.category,
+          price: Number(p.price),
+          description: String(p.description || '').trim(),
+          image_url: colorImages[p.colors[0]],
+          sizes: p.sizes,
+          colors: p.colors,
+          color_images: colorImages,
+        };
+
+        const result = id
+          ? await db.from('store_products')
+              .update(product)
+              .eq('id', id)
+          : await db.from('store_products')
+              .insert({
+                ...product,
+                is_available: true,
+              });
+
+        if (result.error) throw result.error;
+
+        break;
+      }
+
+      case 'toggle_product': {
+        if (typeof body.is_available !== 'boolean') {
+          return reply({ error: 'Invalid availability.' }, 400);
+        }
+
+        const { error } = await db
+          .from('store_products')
+          .update({ is_available: body.is_available })
+          .eq('id', id);
+
+        if (error) throw error;
+
+        break;
+      }
+
+      case 'delete_product': {
+        const [orders, releases] = await Promise.all([
+          db.from('store_orders')
+            .select('id', { count: 'exact', head: true })
+            .eq('product_id', id),
+
+          db.from('merchandise_releases')
+            .select('id', { count: 'exact', head: true })
+            .eq('product_id', id),
+        ]);
+
+        if (orders.error) throw orders.error;
+        if (releases.error) throw releases.error;
+
+        if ((orders.count || 0) > 0 || (releases.count || 0) > 0) {
+          return reply({
+            error: 'This product has orders or releases. Hide it instead of deleting it.',
+          }, 400);
+        }
+
+        const { error } = await db
+          .from('store_products')
+          .delete()
+          .eq('id', id);
+
+        if (error) throw error;
+
+        break;
+      }
+
+      case 'update_order': {
+        if (!ORDER_STATUSES.some(
+          (status) => status === body.status
+        )) {
+          return reply({ error: 'Invalid order status.' }, 400);
+        }
+
+        const { error } = await db.rpc(
+          'update_tracked_order_status',
+          {
+            p_order_id: id,
+            p_status: body.status,
+          }
+        );
+
+        if (error) throw error;
+
+        break;
+      }
+
+      case 'create_release': {
+        const editionSize = Number(body.edition_size);
+        const serialStart = Number(body.serial_start);
+
+        if (
+          typeof body.release_name !== 'string' ||
+          !body.release_name.trim() ||
+          !body.product_id ||
+          !Number.isSafeInteger(editionSize) ||
+          editionSize < 1 ||
+          editionSize > 100000 ||
+          !Number.isSafeInteger(serialStart) ||
+          serialStart < 1 ||
+          serialStart > 100000000
+        ) {
+          return reply({ error: 'Invalid release details.' }, 400);
+        }
+
+        const { data: product, error: productError } =
+          await db.from('store_products')
+            .select('id')
+            .eq('id', body.product_id)
+            .maybeSingle();
+
+        if (productError) throw productError;
+
+        if (!product) {
+          return reply({ error: 'Product not found.' }, 404);
+        }
+
+        const { error } = await db
+          .from('merchandise_releases')
+          .insert({
+            product_id: product.id,
+            release_name: body.release_name.trim(),
+            description: String(body.description || '').trim(),
+            edition_size: editionSize,
+            serial_start: serialStart,
+            serial_end: serialStart + editionSize - 1,
+            release_status: 'draft',
+          });
+
+        if (error) throw error;
+
+        break;
+      }
+
+      case 'update_release': {
+        if (
+          !['draft', 'active', 'closed'].includes(body.status)
+        ) {
+          return reply({ error: 'Invalid release status.' }, 400);
+        }
+
+        const { error } = await db
+          .from('merchandise_releases')
+          .update({ release_status: body.status })
+          .eq('id', id);
+
+        if (error) throw error;
+
+        break;
+      }
+
+      case 'allocate_items': {
+        const { data, error } = await db.rpc(
+          'allocate_merchandise_items',
+          {
+            p_order_id: body.order_id,
+            p_release_id: body.release_id,
+          }
+        );
+
+        if (error) throw error;
+
+        return reply({
+          success: true,
+          allocated: data,
+        });
+      }
+
+      case 'revoke_qr': {
+        const { error } = await db
+          .from('merchandise_items')
+          .update({ qr_status: 'revoked' })
+          .eq('id', id);
+
+        if (error) throw error;
+
+        break;
+      }
+
+      default:
+        return reply({ error: 'Unknown operation.' }, 400);
+    }
+
+    return reply({ success: true });
+  } catch (error: unknown) {
+    console.error('Store administration operation failed:', error);
+
+    const message =
+      typeof error === 'object' &&
+      error !== null &&
+      'message' in error
+        ? String(error.message)
+        : 'Unable to complete this operation.';
+
+    return reply({ error: message }, 400);
+  }
+}

@@ -26,9 +26,6 @@ import {
   BookOpen,
 } from 'lucide-react';
 
-const ADMIN_PASSWORD = '728991123';
-const SESSION_KEY = 'eli7_admin_unlocked';
-
 const navigation = [
   { name: 'Overview', href: '/admin', icon: LayoutDashboard },
   { name: 'News', href: '/admin/news', icon: Newspaper },
@@ -60,9 +57,13 @@ export default function AdminLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    const unlocked = sessionStorage.getItem(SESSION_KEY);
-    setIsUnlocked(unlocked === 'true');
-    setIsChecking(false);
+    fetch('/api/store/admin/session', { cache: 'no-store' })
+      .then(async (response) => {
+        const data = await response.json();
+        setIsUnlocked(response.ok && data.authenticated === true);
+      })
+      .catch(() => setError('Unable to check admin session.'))
+      .finally(() => setIsChecking(false));
   }, []);
 
   useEffect(() => {
@@ -77,28 +78,41 @@ export default function AdminLayout({
     };
   }, [mobileMenuOpen]);
 
-  const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const [busy, setBusy] = useState(false);
 
-    if (password === ADMIN_PASSWORD) {
-      sessionStorage.setItem(SESSION_KEY, 'true');
-      setIsUnlocked(true);
-      setError('');
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/store/admin/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ secret: password }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.authenticated) throw new Error(data.error || 'Access denied.');
       setPassword('');
-    } else {
-      setError('Incorrect password. Please try again.');
-    }
+      setIsUnlocked(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to sign in.');
+    } finally { setBusy(false); }
   };
 
-  const handleLogout = () => {
-    sessionStorage.removeItem(SESSION_KEY);
-    setIsUnlocked(false);
-    setMobileMenuOpen(false);
+  const handleLogout = async () => {
+    try {
+      const response = await fetch('/api/store/admin/session', { method: 'DELETE' });
+      if (!response.ok) throw new Error('Unable to sign out.');
+      setIsUnlocked(false);
+      setMobileMenuOpen(false);
+      setError('');
+    } catch { window.alert('Unable to sign out. Please retry.'); }
   };
 
   if (isChecking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F1EA]">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-gray-300 border-t-gray-900 rounded-full animate-spin mx-auto" />
           <p className="text-xs text-gray-500 mt-3">Loading admin...</p>
@@ -109,18 +123,18 @@ export default function AdminLayout({
 
   if (!isUnlocked) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 sm:p-8">
-          <div className="w-12 h-12 bg-gray-900 rounded-xl flex items-center justify-center mx-auto mb-5">
+      <div className="min-h-screen bg-[#F4F1EA] flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md bg-white border-2 border-black shadow-[6px_6px_0px_#000000] p-6 sm:p-8">
+          <div className="w-12 h-12 bg-[#293241] rounded-none flex items-center justify-center mx-auto mb-5">
             <LockKeyhole className="w-6 h-6 text-white" />
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-bold text-center text-gray-900">
+          <h1 className="text-xl sm:text-2xl font-bold text-center text-[#293241]">
             Admin Access
           </h1>
 
           <p className="text-xs sm:text-sm text-gray-500 text-center mt-2 mb-6">
-            Enter your password to access the ELi Foundation dashboard.
+            Enter your password to access the ELI7 Foundation dashboard.
           </p>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -129,7 +143,7 @@ export default function AdminLayout({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter admin password"
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+              className="w-full border-2 border-black rounded-none px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#008066] focus:border-transparent"
               autoComplete="current-password"
               required
             />
@@ -140,9 +154,10 @@ export default function AdminLayout({
 
             <button
               type="submit"
-              className="w-full bg-gray-900 text-white rounded-xl py-3 text-sm font-semibold hover:bg-gray-800 transition"
+              disabled={busy}
+              className="w-full bg-[#293241] text-white rounded-none py-3 text-sm font-semibold hover:bg-[#008066] transition"
             >
-              Unlock Dashboard
+              {busy ? 'Unlocking...' : 'Unlock Dashboard'}
             </button>
           </form>
         </div>
@@ -151,13 +166,13 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-[#F4F1EA] flex flex-col md:flex-row">
 
       {/* DESKTOP SIDEBAR - PRESERVED SEPARATELY */}
-      <aside className="hidden md:flex md:w-64 lg:w-64 bg-white border-r border-gray-200 flex-col min-h-screen sticky top-0 h-screen">
-        <div className="px-6 py-7 border-b border-gray-100">
-          <h1 className="text-xl font-bold text-gray-900">
-            ELi Foundation
+      <aside className="hidden md:flex md:w-64 lg:w-64 bg-[#FFFFFE] border-r-2 border-black flex-col min-h-screen sticky top-0 h-screen">
+        <div className="px-6 py-7 border-b border-black/20">
+          <h1 className="text-xl font-bold text-[#293241]">
+            ELI7 Foundation
           </h1>
           <p className="text-xs text-gray-500 mt-1">
             Admin Dashboard
@@ -173,10 +188,10 @@ export default function AdminLayout({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition ${
+                className={`flex items-center gap-3 px-4 py-3 rounded-none text-sm font-medium transition ${
                   isActive
-                    ? 'bg-gray-900 text-white'
-                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                    ? 'bg-[#008066] text-white border border-black shadow-[2px_2px_0px_#000000]'
+                    : 'text-gray-600 hover:bg-[#F4F1EA] hover:text-[#293241]'
                 }`}
               >
                 <Icon size={18} />
@@ -186,10 +201,10 @@ export default function AdminLayout({
           })}
         </nav>
 
-        <div className="p-4 border-t border-gray-100 space-y-2">
+        <div className="p-4 border-t border-black/20 space-y-2">
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-red-600 hover:bg-red-50 transition"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-none text-sm text-red-600 hover:bg-red-50 transition"
           >
             <LogOut size={18} />
             Sign Out
@@ -197,7 +212,7 @@ export default function AdminLayout({
 
           <Link
             href="/"
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-gray-600 hover:bg-gray-100 transition"
+            className="flex items-center gap-3 px-4 py-3 rounded-none text-sm text-gray-600 hover:bg-[#F4F1EA] transition"
           >
             <Home size={18} />
             Return to Live Site
@@ -209,10 +224,10 @@ export default function AdminLayout({
       <main className="flex-1 min-w-0 w-full overflow-x-hidden">
 
         {/* MOBILE TOP BAR */}
-        <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-200 h-12 px-3 flex items-center justify-between">
+        <header className="md:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-black h-12 px-3 flex items-center justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-gray-900 leading-tight">
-              ELi Foundation
+            <p className="text-sm font-bold text-[#293241] leading-tight">
+              ELI7 Foundation
             </p>
             <p className="text-[10px] text-gray-500 leading-tight">
               Admin Dashboard
@@ -222,7 +237,7 @@ export default function AdminLayout({
           <Link
             href="/"
             aria-label="Return to live site"
-            className="text-gray-500 p-2 rounded-lg hover:bg-gray-100"
+            className="text-gray-500 p-2 rounded-none hover:bg-[#F4F1EA]"
           >
             <Home size={17} />
           </Link>
@@ -240,7 +255,7 @@ export default function AdminLayout({
         onClick={() => setMobileMenuOpen(true)}
         aria-label="Open admin navigation"
         aria-expanded={mobileMenuOpen}
-        className="md:hidden fixed bottom-5 right-4 z-40 w-12 h-12 rounded-full bg-gray-900 text-white shadow-xl flex items-center justify-center active:scale-95 transition-transform"
+        className="md:hidden fixed bottom-5 right-4 z-40 w-12 h-12 border-2 border-black bg-[#008066] text-white shadow-[3px_3px_0px_#000000] flex items-center justify-center active:scale-95 transition-transform"
       >
         <Menu size={21} />
       </button>
@@ -257,13 +272,13 @@ export default function AdminLayout({
           />
 
           {/* MOBILE DRAWER */}
-          <div className="absolute right-0 top-0 bottom-0 w-[82%] max-w-[320px] bg-white shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+          <div className="absolute right-0 top-0 bottom-0 w-[82%] max-w-[320px] bg-[#F4F1EA] border-l-2 border-black shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
 
             {/* DRAWER HEADER */}
-            <div className="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="px-4 py-4 border-b border-black/20 flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-gray-900">
-                  ELi Foundation
+                <h2 className="text-base font-bold text-[#293241]">
+                  ELI7 Foundation
                 </h2>
                 <p className="text-[11px] text-gray-500 mt-0.5">
                   Admin Navigation
@@ -274,7 +289,7 @@ export default function AdminLayout({
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close menu"
-                className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-600"
+                className="w-8 h-8 rounded-full bg-[#F4F1EA] flex items-center justify-center text-gray-600"
               >
                 <X size={17} />
               </button>
@@ -291,10 +306,10 @@ export default function AdminLayout({
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-[13px] transition ${
+                    className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-none text-[13px] transition ${
                       isActive
-                        ? 'bg-gray-900 text-white font-semibold'
-                        : 'text-gray-600 hover:bg-gray-100'
+                        ? 'bg-[#008066] text-white font-semibold'
+                        : 'text-gray-600 hover:bg-[#F4F1EA]'
                     }`}
                   >
                     <span className="flex items-center gap-3 min-w-0">
@@ -312,11 +327,11 @@ export default function AdminLayout({
             </nav>
 
             {/* DRAWER FOOTER */}
-            <div className="border-t border-gray-100 p-3 space-y-1">
+            <div className="border-t border-black/20 p-3 space-y-1">
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] text-gray-600 hover:bg-gray-100"
+                className="flex items-center gap-3 px-3 py-2.5 rounded-none text-[13px] text-gray-600 hover:bg-[#F4F1EA]"
               >
                 <Home size={17} />
                 Return to Live Site
@@ -325,7 +340,7 @@ export default function AdminLayout({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] text-red-600 hover:bg-red-50"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-none text-[13px] text-red-600 hover:bg-red-50"
               >
                 <LogOut size={17} />
                 Sign Out
