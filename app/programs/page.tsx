@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+import { cache } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import type { ExtendedProgram } from '@/types/programs';
@@ -12,20 +14,173 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-async function getPrograms(): Promise<ExtendedProgram[]> {
-  const { data, error } = await supabase
-    .from('programs')
-    .select('*')
-    .eq('is_published', true)
-    .order('created_at', { ascending: false });
+const BASE_URL = 'https://eli7foundation.org';
+const DEFAULT_IMAGE = `${BASE_URL}/logo.png`;
 
-  if (error) {
-    console.error('Error fetching programs:', error);
-    return [];
+// --------------------------------------------------
+// SOCIAL SHARING IMAGE
+// --------------------------------------------------
+
+function getSocialImage(imageUrl?: string | null): string {
+  if (!imageUrl?.trim()) {
+    return DEFAULT_IMAGE;
   }
 
-  return (data || []) as ExtendedProgram[];
+  try {
+    const url = new URL(imageUrl.trim(), BASE_URL);
+
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      return DEFAULT_IMAGE;
+    }
+
+    // Optimize Cloudinary images for social sharing.
+    if (
+      url.hostname === 'res.cloudinary.com' &&
+      url.pathname.includes('/image/upload/')
+    ) {
+      url.pathname = url.pathname.replace(
+        '/image/upload/',
+        '/image/upload/f_jpg,q_auto,w_1200,h_630,c_pad,b_auto/'
+      );
+    }
+
+    return url.toString();
+  } catch {
+    return DEFAULT_IMAGE;
+  }
 }
+
+// --------------------------------------------------
+// FETCH PUBLISHED PROGRAMS
+// --------------------------------------------------
+
+const getPrograms = cache(
+  async (): Promise<ExtendedProgram[]> => {
+    const { data, error } = await supabase
+      .from('programs')
+      .select('*')
+      .eq('is_published', true)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error fetching programs:', error);
+      return [];
+    }
+
+    return (data || []) as ExtendedProgram[];
+  }
+);
+
+// --------------------------------------------------
+// DYNAMIC SEO AND SOCIAL SHARING METADATA
+// --------------------------------------------------
+
+export async function generateMetadata(): Promise<Metadata> {
+  const programs = await getPrograms();
+
+  // Automatically select the newest published program
+  // that has a valid cover image.
+  const coverProgram = programs.find(
+    (program) =>
+      program.hero_image &&
+      getSocialImage(program.hero_image) !== DEFAULT_IMAGE
+  );
+
+  const image = getSocialImage(coverProgram?.hero_image);
+
+  const title = 'Our Programs';
+
+  const description =
+    'Explore ELI7 Foundation’s programmes, educational experiences, community outreach, healthcare, digital inclusion, women and girls empowerment, and opportunities for persons with disabilities and underserved communities across Nigeria.';
+
+  const url = `${BASE_URL}/programs`;
+
+  const imageAlt =
+    coverProgram?.hero_image_alt ||
+    coverProgram?.title ||
+    'ELI7 Foundation Programs';
+
+  const isOptimizedCloudinaryImage = image.includes(
+    '/image/upload/f_jpg,q_auto,w_1200,h_630,c_pad,b_auto/'
+  );
+
+  return {
+    title,
+    description,
+
+    alternates: {
+      canonical: url,
+    },
+
+    authors: [
+      {
+        name: 'ELI7 Foundation',
+      },
+    ],
+
+    creator: 'ELI7 Foundation',
+    publisher: 'ELI7 Foundation',
+
+    openGraph: {
+      type: 'website',
+      locale: 'en_NG',
+      title: `${title} | ELI7 Foundation`,
+      description,
+      url,
+      siteName: 'ELI7 Foundation',
+
+      images: [
+        {
+          url: image,
+
+          secureUrl: image.startsWith('https:')
+            ? image
+            : undefined,
+
+          alt: imageAlt,
+
+          ...(isOptimizedCloudinaryImage
+            ? {
+                width: 1200,
+                height: 630,
+                type: 'image/jpeg',
+              }
+            : {}),
+        },
+      ],
+    },
+
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | ELI7 Foundation`,
+      description,
+
+      images: [
+        {
+          url: image,
+          alt: imageAlt,
+        },
+      ],
+    },
+
+    robots: {
+      index: true,
+      follow: true,
+
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
+    },
+  };
+}
+
+// --------------------------------------------------
+// PROGRAMS PAGE
+// --------------------------------------------------
 
 export default async function ProgramsPage() {
   const programs = await getPrograms();

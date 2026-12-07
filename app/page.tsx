@@ -348,6 +348,17 @@ export default function HomePage() {
   const [latestNews, setLatestNews] = useState<PreviewItem[]>([]);
   const [latestStories, setLatestStories] = useState<PreviewItem[]>([]);
   const [latestProjects, setLatestProjects] = useState<PreviewItem[]>([]);
+  const [programs, setPrograms] = useState<{
+    id: string; title: string; slug: string; short_description: string | null;
+    hero_image: string | null; category: string | null;
+  }[]>([]);
+  const [campaignIndex, setCampaignIndex] = useState(0);
+  const [campaignPaused, setCampaignPaused] = useState(false);
+  useEffect(() => {
+    if (campaignPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => setCampaignIndex(i => (i + 1) % 7), 4000);
+    return () => window.clearInterval(timer);
+  }, [campaignPaused]);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // ------------------------------------------------
@@ -362,6 +373,7 @@ export default function HomePage() {
         { data: news },
         { data: stories },
         { data: projects },
+        { data: publishedPrograms, error: programsError },
       ] = await Promise.all([
         supabase
           .from('news')
@@ -403,6 +415,12 @@ export default function HomePage() {
           })
           .order('created_at', { ascending: false })
           .limit(3),
+        supabase.from('programs')
+          .select('id, title, slug, short_description, hero_image, category')
+          .eq('is_published', true)
+          .not('slug', 'is', null)
+          .order('created_at', { ascending: false })
+          .limit(3),
       ]);
 
       if (!active) return;
@@ -421,6 +439,8 @@ export default function HomePage() {
       );
 
       setLatestProjects(projects || []);
+      if (programsError) console.error('Error fetching programs:', programsError);
+      setPrograms(publishedPrograms || []);
     }
 
     fetchData();
@@ -746,6 +766,11 @@ export default function HomePage() {
               />
             </div>
           </ScrollReveal>
+        </div>
+        <div className="mt-6 flex justify-center">
+          <Link href="/impact" className="inline-flex items-center gap-2 bg-[#00897B] text-white font-bold px-6 py-3 border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] hover:-translate-y-1 transition-transform">
+            Discover Our Impact <ArrowUpRight className="w-5 h-5" />
+          </Link>
         </div>
       </section>
 
@@ -1238,6 +1263,71 @@ export default function HomePage() {
             View More Stories <ArrowUpRight className="w-4 h-4" />
           </Link>
         </div>
+      </section>
+
+      {/* PROGRAMS */}
+      <section className="w-full max-w-7xl mx-auto px-6">
+        <ScrollReveal>
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#00897B]">Our Programs</p>
+              <h2 className="text-3xl md:text-4xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Building lasting change.</h2>
+              <p className="mt-2 text-[#293241]">Explore our ongoing initiatives, learning opportunities and community programs.</p>
+            </div>
+            <Link href="/programs" className="inline-flex items-center gap-2 font-bold text-[#00897B]">Explore All Programs <ArrowUpRight className="w-5 h-5" /></Link>
+          </div>
+          {programs.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {programs.map(program => (
+                <Link key={program.id} href={`/programs/${program.slug}`} className="group flex flex-col bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] hover:-translate-y-1 transition-transform overflow-hidden">
+                  {program.hero_image ? <img src={program.hero_image} alt={program.title} loading="lazy" className="w-full aspect-[16/9] object-cover" /> : <div className="aspect-[16/9] bg-[#F4F1EA] flex items-center justify-center"><Heart className="w-12 h-12 text-[#00897B]" /></div>}
+                  <div className="p-5 flex flex-col flex-1 gap-2">
+                    {program.category && <p className="text-xs uppercase font-bold text-[#00897B]">{program.category}</p>}
+                    <h3 className="text-xl font-bold text-[#293241]">{program.title}</h3>
+                    <p className="text-sm text-[#293241] line-clamp-3">{program.short_description}</p>
+                    <span className="mt-auto pt-3 inline-flex items-center gap-2 font-bold text-[#00897B]">Explore Program <ArrowUpRight className="w-4 h-4" /></span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </ScrollReveal>
+      </section>
+
+      {/* MAKE LOVE CONTAGIOUS */}
+      <section className="w-full max-w-7xl mx-auto px-6">
+        <ScrollReveal>
+          <div className="grid lg:grid-cols-[1.3fr_1fr] items-center gap-8 bg-[#008066] border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] p-6 md:p-10">
+            <div className="space-y-4 text-white">
+              <p className="uppercase text-xs font-bold tracking-widest">A global movement by ELI7 Foundation</p>
+              <h2 className="text-4xl md:text-5xl font-extrabold font-['Bricolage_Grotesque']">Make Love Contagious.</h2>
+              <p className="text-xl font-bold">Everyone has something to give.</p>
+              <p className="leading-relaxed">Wear what you can freely offer. Create your own personalized artwork, download it for free and print it on a T-shirt wherever you are. No purchase required.</p>
+              <Link href="/make-love-contagious" className="inline-flex items-center gap-2 bg-[#F4F1EA] text-[#008066] font-bold px-5 py-3 border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A]">Join the Movement <ArrowUpRight className="w-5 h-5" /></Link>
+            </div>
+            <div className="flex flex-col items-center gap-4 py-3">
+              <Link href="/make-love-contagious" className="w-full max-w-[300px] aspect-[5/6] bg-[#F4F1EA] text-[#008066] border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] -rotate-3 hover:rotate-0 motion-reduce:transform-none transition-transform p-5 flex flex-col justify-between items-center text-center">
+                <span className="font-extrabold text-2xl leading-tight">MAKE LOVE<br />CONTAGIOUS.</span>
+                <div className="w-full">
+                  <p className="bg-[#008066] text-white p-3 font-extrabold text-2xl leading-tight uppercase">{['Do you need a pad?', 'Do you need a meal?', 'Do you need clothes?', 'Do you need footwear?', 'Do you need clothing accessories?', 'Need someone to talk to?', 'Need a hug?'][campaignIndex]}</p>
+                  <p className="mt-3 italic font-bold">Please, ask me.</p>
+                </div>
+                <div className="flex flex-col items-center gap-2"><img src="/logo.png" alt="ELI7 Foundation" className="h-12 w-auto object-contain" /><span className="text-[10px] font-bold">AN ELI7 FOUNDATION INITIATIVE</span></div>
+              </Link>
+              <button type="button" onClick={() => setCampaignPaused(p => !p)} className="text-xs text-white underline">{campaignPaused ? 'Play messages' : 'Pause messages'}</button>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      {/* SUPPORT STORE */}
+      <section className="w-full max-w-7xl mx-auto px-6">
+        <ScrollReveal>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-[#F4F1EA] border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] p-6 md:p-8">
+            <div><p className="text-xs uppercase font-bold text-[#00897B]">ELI7 Support Store</p><h2 className="text-3xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Shop with purpose.</h2><p className="mt-2 text-[#293241]">Discover merchandise that supports our mission of inclusion and empowerment.</p></div>
+            <Link href="/store" className="shrink-0 inline-flex items-center gap-2 bg-[#293241] text-white font-bold px-5 py-3 border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A]">Visit Our Store <ArrowUpRight className="w-5 h-5" /></Link>
+          </div>
+        </ScrollReveal>
       </section>
 
       {/* 9. FAQ */}

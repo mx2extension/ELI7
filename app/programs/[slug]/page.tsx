@@ -15,11 +15,48 @@ import ProgramClient from './ProgramClient';
 
 export const dynamic = 'force-dynamic';
 
-const BASE_URL = 'https://www.eli7foundation.org';
+const BASE_URL = 'https://eli7foundation.org';
+const DEFAULT_IMAGE = `${BASE_URL}/logo.png`;
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
+
+// --------------------------------------------------
+// SOCIAL SHARING IMAGE
+// --------------------------------------------------
+
+function getSocialImage(imageUrl?: string | null): string {
+  if (!imageUrl?.trim()) {
+    return DEFAULT_IMAGE;
+  }
+
+  try {
+    const url = new URL(imageUrl.trim(), BASE_URL);
+
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      return DEFAULT_IMAGE;
+    }
+
+    if (
+      url.hostname === 'res.cloudinary.com' &&
+      url.pathname.includes('/image/upload/')
+    ) {
+      url.pathname = url.pathname.replace(
+        '/image/upload/',
+        '/image/upload/f_jpg,q_auto,w_1200,h_630,c_pad,b_auto/'
+      );
+    }
+
+    return url.toString();
+  } catch {
+    return DEFAULT_IMAGE;
+  }
+}
+
+// --------------------------------------------------
+// FETCH PROGRAM
+// --------------------------------------------------
 
 const getProgram = cache(async (slug: string) => {
   const { data, error } = await supabase
@@ -37,57 +74,126 @@ const getProgram = cache(async (slug: string) => {
   return data as ExtendedProgram | null;
 });
 
+// --------------------------------------------------
+// DYNAMIC SEO AND SOCIAL SHARING METADATA
+// --------------------------------------------------
+
 export async function generateMetadata({
   params,
 }: Props): Promise<Metadata> {
   const { slug } = await params;
+
   const program = await getProgram(slug);
 
   if (!program) {
     return {
       title: 'Programme Not Found',
+      robots: {
+        index: false,
+        follow: false,
+      },
     };
   }
 
-  const description =
-    program.short_description || program.description;
+  const title = program.title;
 
-  const url = `${BASE_URL}/programs/${program.slug}`;
+  const description = (
+    program.short_description ||
+    program.description ||
+    'Explore this programme from ELI7 Foundation.'
+  )
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
 
-  const images = program.hero_image
-    ? [{
-        url: program.hero_image,
-        alt: program.hero_image_alt || program.title,
-      }]
-    : undefined;
+  const url = `${BASE_URL}/programs/${encodeURIComponent(
+    program.slug
+  )}`;
+
+  const image = getSocialImage(program.hero_image);
+
+  const imageAlt =
+    program.hero_image_alt || program.title;
+
+  const isOptimizedCloudinaryImage =
+    image.includes(
+      '/image/upload/f_jpg,q_auto,w_1200,h_630,c_pad,b_auto/'
+    );
 
   return {
-    title: program.title,
+    title,
     description,
 
     alternates: {
       canonical: url,
     },
 
+    authors: [
+      {
+        name: 'ELI7 Foundation',
+      },
+    ],
+
+    creator: 'ELI7 Foundation',
+    publisher: 'ELI7 Foundation',
+
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+        'max-video-preview': -1,
+      },
+    },
+
     openGraph: {
-      title: program.title,
-      description,
-      url,
-      siteName: 'ELI7 Foundation',
       type: 'website',
-      images,
+      locale: 'en_NG',
+      url,
+      title,
+      description,
+      siteName: 'ELI7 Foundation',
+
+      images: [
+        {
+          url: image,
+          secureUrl: image.startsWith('https:')
+            ? image
+            : undefined,
+          alt: imageAlt,
+
+          ...(isOptimizedCloudinaryImage
+            ? {
+                width: 1200,
+                height: 630,
+                type: 'image/jpeg',
+              }
+            : {}),
+        },
+      ],
     },
 
     twitter: {
       card: 'summary_large_image',
-      title: program.title,
+      title,
       description,
-      images: program.hero_image
-        ? [program.hero_image]
-        : undefined,
+      images: [
+        {
+          url: image,
+          alt: imageAlt,
+        },
+      ],
     },
   };
 }
+
+// --------------------------------------------------
+// PROGRAM DETAIL PAGE
+// --------------------------------------------------
 
 export default async function ProgramDetailPage({
   params,
