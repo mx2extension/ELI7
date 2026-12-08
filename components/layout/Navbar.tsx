@@ -57,6 +57,7 @@ const navigation: NavigationItem[] = [
       { name: 'Become a Volunteer', href: '/volunteer' },
       { name: 'How to Help', href: '/get-involved' },
       { name: 'Partner With Us', href: '/partner' },
+      { name: 'Start a Community', href: '/communities' },
     ],
   },
   {
@@ -92,12 +93,21 @@ export default function Navbar() {
   const [desktopDropdown, setDesktopDropdown] =
     useState<string | null>(null);
 
+  const [desktopCommunityOpen, setDesktopCommunityOpen] = useState(false);
+  const [mobileCommunityOpen, setMobileCommunityOpen] = useState(false);
+  const communityLinks = [
+    { name: 'Start a Community', href: '/communities' },
+    { name: 'Find a Community', href: '/communities/explore' },
+    { name: 'Update Your Community', href: '/communities/update' },
+  ];
   const pathname = usePathname();
 
   const menuRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   const closeMenu = useCallback(() => {
+    setDesktopCommunityOpen(false);
+    setMobileCommunityOpen(false);
     setIsOpen(false);
     setMobileDropdown(null);
     setDesktopDropdown(null);
@@ -105,11 +115,11 @@ export default function Navbar() {
 
   const isActive = (href: string) =>
     pathname === href ||
-    (href !== '/' && pathname.startsWith(`${href}/`));
+    (href !== '/' && href !== '/communities' && pathname.startsWith(`${href}/`));
 
   const isDropdownActive = (
     items: { href: string }[]
-  ) => items.some(item => isActive(item.href));
+  ) => items.some(item => isActive(item.href) || (item.href === '/communities' && pathname.startsWith('/communities/')));
 
   // --------------------------------------------------
   // GOOGLE TRANSLATE INITIALIZATION
@@ -157,6 +167,7 @@ export default function Navbar() {
 
       if (!target.closest('[data-desktop-dropdown]')) {
         setDesktopDropdown(null);
+        setDesktopCommunityOpen(false);
       }
     };
 
@@ -279,15 +290,9 @@ export default function Navbar() {
     );
   };
 
-  const toggleDesktopDropdown = (name: string) => {
-    setDesktopDropdown(current =>
-      current === name ? null : name
-    );
-  };
-
   return (
     <>
-      <header className="relative z-50 bg-[#FFFFFE] border-b-2 border-[#0A0A0A]">
+      <header onMouseLeave={() => { setDesktopDropdown(null); setDesktopCommunityOpen(false); }} className="relative z-50 bg-[#FFFFFE] border-b-2 border-[#0A0A0A]">
 
         {/* CHRISTMAS GARLAND - DECORATIVE SEASONAL OVERLAY */}
 
@@ -364,6 +369,7 @@ export default function Navbar() {
           ============================================ */}
 
           <nav
+            data-desktop-dropdown
             className="hidden lg:flex items-center gap-4 xl:gap-5"
             aria-label="Main navigation"
           >
@@ -380,117 +386,29 @@ export default function Navbar() {
                 const expanded =
                   desktopDropdown === item.name;
 
-                const isStore = item.name === 'Store';
-
-                const dropdownId =
-                  `desktop-dropdown-${item.name
-                    .toLowerCase()
-                    .replace(/\s+/g, '-')}`;
-
                 return (
-                  <div
+                  <button
                     key={item.name}
-                    data-desktop-dropdown
-                    className="relative"
-                    onMouseEnter={() =>
-                      setDesktopDropdown(item.name)
-                    }
-                    onMouseLeave={() =>
-                      setDesktopDropdown(null)
-                    }
-                    onBlur={event => {
-                      if (
-                        !event.currentTarget.contains(
-                          event.relatedTarget
-                        )
-                      ) {
-                        setDesktopDropdown(current =>
-                          current === item.name
-                            ? null
-                            : current
-                        );
+                    type="button"
+                    onMouseEnter={() => {
+                      if (desktopDropdown !== item.name) {
+                        setDesktopCommunityOpen(false);
+                        setDesktopDropdown(item.name);
                       }
                     }}
+                    onClick={() => {
+                      setDesktopCommunityOpen(false);
+                      setDesktopDropdown(item.name);
+                    }}
+                    aria-expanded={expanded}
+                    aria-controls="desktop-horizontal-menu"
+                    className={`flex items-center gap-1 font-bold text-sm whitespace-nowrap py-3 transition-colors ${
+                      active || expanded ? 'text-[#C62828]' : 'text-[#0A0A0A] hover:text-[#C62828]'
+                    }`}
                   >
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        toggleDesktopDropdown(item.name)
-                      }
-                      aria-expanded={expanded}
-                      aria-controls={dropdownId}
-                      className={`flex items-center gap-1 font-bold text-sm whitespace-nowrap py-3 transition-colors ${
-                        active || expanded
-                          ? 'text-[#C62828]'
-                          : 'text-[#0A0A0A] hover:text-[#C62828]'
-                      }`}
-                    >
-
-                      {item.name}
-
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
-                          expanded
-                            ? 'rotate-180'
-                            : ''
-                        }`}
-                      />
-
-                    </button>
-
-                    {expanded && (
-
-                      <div
-                        id={dropdownId}
-                        className={`absolute top-full pt-2 z-[80] ${
-                          isStore
-                            ? 'right-0 w-max min-w-[180px]'
-                            : 'left-0 min-w-[220px]'
-                        }`}
-                      >
-
-                        <div
-                          className={`bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] ${
-                            isStore ? 'py-1' : 'py-2'
-                          }`}
-                        >
-
-                          {item.items.map(link => (
-
-                            <Link
-                              key={link.href}
-                              href={link.href}
-                              onClick={closeMenu}
-                              aria-current={
-                                isActive(link.href)
-                                  ? 'page'
-                                  : undefined
-                              }
-                              className={`flex items-center justify-between text-sm font-semibold whitespace-nowrap transition-colors ${
-                                isStore
-                                  ? 'px-3 py-2'
-                                  : 'px-5 py-3'
-                              } ${
-                                isActive(link.href)
-                                  ? 'bg-[#C62828] text-white'
-                                  : 'text-[#293241] hover:bg-[#00897B] hover:text-white'
-                              }`}
-                            >
-
-                              {link.name}
-
-                            </Link>
-
-                          ))}
-
-                        </div>
-
-                      </div>
-
-                    )}
-
-                  </div>
+                    {item.name}
+                    <ChevronDown className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                  </button>
                 );
               }
 
@@ -501,6 +419,7 @@ export default function Navbar() {
               return (
                 <Link
                   key={item.name}
+                  onMouseEnter={() => { setDesktopDropdown(null); setDesktopCommunityOpen(false); }}
                   href={item.href}
                   onClick={closeMenu}
                   aria-current={
@@ -568,6 +487,30 @@ export default function Navbar() {
           </button>
 
         </div>
+
+        {/* FULL-WIDTH DESKTOP HORIZONTAL NAVIGATION */}
+        {desktopDropdown && (
+          <div id="desktop-horizontal-menu" data-desktop-dropdown className="hidden lg:block relative z-[10] border-t-2 border-[#0A0A0A] bg-[#293241] text-white">
+            <div className="max-w-7xl mx-auto px-6 py-3 flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
+              {navigation.find(item => item.name === desktopDropdown)?.items?.map(link =>
+                link.href === '/communities' ? (
+                  <button key={link.href} type="button" aria-expanded={desktopCommunityOpen} aria-controls="desktop-community-menu" onMouseEnter={() => setDesktopCommunityOpen(true)} onClick={() => setDesktopCommunityOpen(true)} className="flex items-center gap-2 py-2 font-bold text-sm hover:text-[#8DE8C8]">
+                    Start a Community <ChevronDown className={`w-4 h-4 ${desktopCommunityOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                ) : (
+                  <Link key={link.href} href={link.href} onClick={closeMenu} aria-current={isActive(link.href) ? 'page' : undefined} className={`py-2 font-semibold text-sm hover:text-[#8DE8C8] ${isActive(link.href) ? 'underline underline-offset-4' : ''}`}>{link.name}</Link>
+                )
+              )}
+            </div>
+            {desktopDropdown === 'Get Involved' && desktopCommunityOpen && (
+              <div id="desktop-community-menu" className="bg-[#F4F1EA] text-[#293241] border-t-2 border-[#0A0A0A]">
+                <div className="max-w-7xl mx-auto px-6 py-3 flex flex-wrap justify-center gap-x-8 gap-y-2">
+                  {communityLinks.map(link => <Link key={link.href} href={link.href} onClick={closeMenu} aria-current={isActive(link.href) ? 'page' : undefined} className={`py-2 text-sm font-bold hover:text-[#00897B] ${isActive(link.href) ? 'text-[#C62828]' : ''}`}>{link.name}</Link>)}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ============================================
             MOBILE NAVIGATION
@@ -654,28 +597,17 @@ export default function Navbar() {
 
                         <div className="ml-3 pl-4 border-l-2 border-[#00897B] space-y-1">
 
-                          {item.items.map(link => (
-
-                            <Link
-                              key={link.href}
-                              href={link.href}
-                              onClick={closeMenu}
-                              aria-current={
-                                isActive(link.href)
-                                  ? 'page'
-                                  : undefined
-                              }
-                              className={`block py-3 px-3 text-sm font-semibold transition-colors ${
-                                isActive(link.href)
-                                  ? 'text-[#C62828] bg-[#C62828]/5'
-                                  : 'text-[#293241] hover:text-[#C62828]'
-                              }`}
-                            >
-
-                              {link.name}
-
-                            </Link>
-
+                          {item.items.map(link => link.href === '/communities' ? (
+                            <div key={link.href}>
+                              <button type="button" aria-expanded={mobileCommunityOpen} aria-controls="mobile-community-menu" onClick={() => setMobileCommunityOpen(v => !v)} className="w-full flex items-center justify-between py-3 px-3 text-sm font-semibold text-[#293241]">
+                                Start a Community <ChevronDown className={`w-4 h-4 ${mobileCommunityOpen ? 'rotate-180' : ''}`} />
+                              </button>
+                              {mobileCommunityOpen && <div id="mobile-community-menu" className="ml-3 pl-3 border-l-2 border-[#00897B]">
+                                {communityLinks.map(child => <Link key={child.href} href={child.href} onClick={closeMenu} aria-current={isActive(child.href) ? 'page' : undefined} className={`block py-3 px-3 text-sm font-semibold ${isActive(child.href) ? 'text-[#C62828]' : 'text-[#293241]'}`}>{child.name}</Link>)}
+                              </div>}
+                            </div>
+                          ) : (
+                            <Link key={link.href} href={link.href} onClick={closeMenu} aria-current={isActive(link.href) ? 'page' : undefined} className={`block py-3 px-3 text-sm font-semibold transition-colors ${isActive(link.href) ? 'text-[#C62828] bg-[#C62828]/5' : 'text-[#293241] hover:text-[#C62828]'}`}>{link.name}</Link>
                           ))}
 
                         </div>

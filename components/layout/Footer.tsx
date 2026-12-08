@@ -307,7 +307,7 @@ export default function Footer() {
             A women-led organization advancing full inclusion for persons with
             disabilities, expanding equal access to digital skills, digital
             awareness, education, healthcare, and community growth. Our vision
-            is a Nigeria where every individual have equal opportunities to
+            is a Nigeria that streches into a world where every individual have equal opportunities to
             thrive as equal participants in society. Join us in creating
             barrier‑breaking change!
           </p>
@@ -417,6 +417,15 @@ export default function Footer() {
 
             <li>
               <Link
+                href="/communities/explore"
+                className="hover:underline text-[#FFFFFE]/90"
+              >
+                Communities
+              </Link>
+            </li>
+
+            <li>
+              <Link
                 href="/store"
                 className="hover:underline text-[#FFFFFE]/90"
               >
@@ -475,6 +484,24 @@ export default function Footer() {
                 className="hover:underline text-[#FFFFFE]/90"
               >
                 Make Love Contagious
+              </Link>
+            </li>
+
+            <li>
+              <Link
+                href="/communities"
+                className="hover:underline text-[#FFFFFE]/90"
+              >
+                Start a Community
+              </Link>
+            </li>
+
+            <li>
+              <Link
+                href="/communities/update"
+                className="hover:underline text-[#FFFFFE]/90"
+              >
+                Submit Community Update
               </Link>
             </li>
 

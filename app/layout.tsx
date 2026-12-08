@@ -1,4 +1,3 @@
-
 import type { Metadata } from 'next';
 import Script from 'next/script';
 import { Space_Grotesk, Bricolage_Grotesque } from 'next/font/google';
@@ -65,11 +64,29 @@ export const metadata: Metadata = {
     'Donate to NGO in Africa',
     'CSR partnership NGO Nigeria',
     'Volunteer opportunities Bauchi State',
+
+    // ADDED: Global Communities & Campaigns
+    'ELI7 Global Communities',
+    'ELI7 Communities',
+    'Start an ELI7 Community',
+    'Find an ELI7 Community',
+    'Global humanitarian communities',
+    'Community-led humanitarian initiatives',
+    'Grassroots community development',
+    'Make Love Contagious',
+    'Make Love Contagious Campaign',
+    'Global movement of kindness',
+    'Inclusive community development',
+    'Community-led social impact',
   ],
 
   authors: [{ name: 'ELI7 Foundation' }],
   creator: 'ELI7 Foundation',
   publisher: 'ELI7 Foundation',
+
+  // ADDED: Website identity
+  applicationName: 'ELI7 Foundation',
+  category: 'Nonprofit Organization',
 
   formatDetection: {
     email: true,
@@ -169,9 +186,65 @@ export default function RootLayout({
       addressRegion: 'Bauchi State',
       addressCountry: 'NG',
     },
+
     sameAs: [
       'https://eli7foundation.org',
+
+      // ADDED: Official social profiles
+      'https://instagram.com/eli7foundation',
+      'https://youtube.com/@eli7foundation',
     ],
+
+    // ADDED: Extended organization identity
+    '@id': 'https://eli7foundation.org/#organization',
+
+    alternateName: [
+      'ELI7 Foundation',
+      'ELI7',
+      'Extend Love Initiative Foundation',
+    ],
+
+    description:
+      'Extend Love Initiative Foundation (ELI7 Foundation) is a women-led Nigerian nonprofit advancing poverty reduction, education, healthcare, women and girls empowerment, and inclusion for persons with disabilities and underserved communities.',
+
+    slogan: 'Extending Love, Empowering Communities',
+
+    knowsAbout: [
+      'Poverty reduction',
+      'Education',
+      'Healthcare',
+      'Women and girls empowerment',
+      'Menstrual health education',
+      'Disability inclusion',
+      'Digital literacy',
+      'Community development',
+      'Humanitarian assistance',
+      'Global community engagement',
+      'Community-led social impact',
+      'Make Love Contagious',
+    ],
+
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': 'https://eli7foundation.org',
+    },
+  };
+
+  // ADDED: Website structured data
+  const websiteJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': 'https://eli7foundation.org/#website',
+    url: 'https://eli7foundation.org',
+    name: 'ELI7 Foundation',
+    alternateName: [
+      'ELI7',
+      'Extend Love Initiative Foundation',
+    ],
+    inLanguage: 'en',
+    publisher: {
+      '@id': 'https://eli7foundation.org/#organization',
+    },
   };
 
   const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
@@ -186,6 +259,14 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(jsonLd),
+          }}
+        />
+
+        {/* ADDED: Website identity structured data */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(websiteJsonLd),
           }}
         />
 

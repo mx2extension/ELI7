@@ -105,10 +105,19 @@ const managementModules = [
     group: 'community',
   },
   {
+    title: 'Global Communities',
+    description: 'Monitor community membership, progress reports and support requests worldwide.',
+    href: '/admin/communities',
+    label: 'Global Movement',
+    icon: Globe2,
+    color: '#00897B',
+    group: 'community',
+  },
+  {
     title: 'Store Products',
     description:
       'Manage merchandise, product images, pricing, colours and availability.',
-    href: '/admin/store',
+    href: '/admin/products',
     label: 'Support Store',
     icon: ShoppingBag,
     color: '#293241',
@@ -205,6 +214,11 @@ const quickActions = [
     icon: Heart,
   },
   {
+    title: 'Global Communities',
+    href: '/admin/communities',
+    icon: Globe2,
+  },
+  {
     title: 'Campaign Orders',
     href: '/admin/make-love-contagious',
     icon: Shirt,
@@ -222,6 +236,7 @@ const quickActions = [
 
 const publicPages = [
   { title: 'Homepage', href: '/' },
+  { title: 'Global Communities', href: '/communities' },
   { title: 'Our Programs', href: '/programs' },
   { title: 'Projects', href: '/projects' },
   { title: 'Our Impact', href: '/impact' },
@@ -1110,6 +1125,30 @@ export default function AdminDashboardPage() {
 
         )}
 
+      </section>
+
+      {/* GLOBAL COMMUNITIES OVERVIEW */}
+      <section className={`${cardClass} p-5 sm:p-6 space-y-4`}>
+        <div className="flex items-center gap-3">
+          <div className="bg-[#00897B] text-white w-10 h-10 flex items-center justify-center border-2 border-[#0A0A0A]">
+            <Globe2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className={`${headingClass} text-xl md:text-2xl`}>Global Communities</h2>
+            <p className="text-xs text-gray-600 mt-1">Born in Nigeria. Built for Humanity.</p>
+          </div>
+        </div>
+        <p className="text-sm text-[#293241] leading-relaxed">
+          Monitor community submissions, membership growth, progress reports and support needs worldwide.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/admin/communities" className="inline-flex items-center gap-2 bg-[#00897B] text-white border-2 border-[#0A0A0A] px-4 py-3 text-xs font-bold shadow-[3px_3px_0px_#0A0A0A]">
+            Manage Communities <ArrowUpRight className="w-4 h-4" />
+          </Link>
+          <Link href="/communities" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 bg-[#F4F1EA] text-[#293241] border-2 border-[#0A0A0A] px-4 py-3 text-xs font-bold shadow-[3px_3px_0px_#0A0A0A]">
+            View Public Page <ExternalLink className="w-4 h-4" />
+          </Link>
+        </div>
       </section>
 
       {/* ============================================

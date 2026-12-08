@@ -20,10 +20,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/donate',
     '/store',
     '/contact',
+    '/make-love-contagious',
     '/faq',
     '/careers',
     '/team',
-    
+
+    // Story submission
+    '/stories/submit',
+
+    // ELI7 Global Communities
+    '/communities',
+    '/communities/explore',
+    '/communities/update',
+
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),

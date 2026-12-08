@@ -25,6 +25,7 @@ import {
   Home,
   BookOpen,
   Shirt,
+  Globe2,
 } from 'lucide-react';
 
 const navigation = [
@@ -82,6 +83,11 @@ const navigation = [
     name: 'Make Love Contagious',
     href: '/admin/make-love-contagious',
     icon: Shirt,
+  },
+  {
+    name: 'Global Communities',
+    href: '/admin/communities',
+    icon: Globe2,
   },
   {
     name: 'Messages',
