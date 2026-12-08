@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { verifyAdminPassword } from './password-action';
 
 import {
   LayoutDashboard,
@@ -119,27 +120,9 @@ export default function AdminLayout({
   const pathname = usePathname();
 
   const [isUnlocked, setIsUnlocked] = useState(false);
-  const [isChecking, setIsChecking] = useState(true);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/store/admin/session', {
-      cache: 'no-store',
-    })
-      .then(async (response) => {
-        const data = await response.json();
-
-        setIsUnlocked(
-          response.ok && data.authenticated === true
-        );
-      })
-      .catch(() =>
-        setError('Unable to check admin session.')
-      )
-      .finally(() => setIsChecking(false));
-  }, []);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -172,25 +155,10 @@ export default function AdminLayout({
     setError('');
 
     try {
-      const response = await fetch(
-        '/api/store/admin/session',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            secret: password,
-          }),
-        }
-      );
+      const result = await verifyAdminPassword(password);
 
-      const data = await response.json();
-
-      if (!response.ok || !data.authenticated) {
-        throw new Error(
-          data.error || 'Access denied.'
-        );
+      if (!result.success) {
+        throw new Error(result.error || 'Access denied.');
       }
 
       setPassword('');
@@ -210,50 +178,12 @@ export default function AdminLayout({
   // ADMIN LOGOUT
   // --------------------------------------------------
 
-  const handleLogout = async () => {
-    try {
-      const response = await fetch(
-        '/api/store/admin/session',
-        {
-          method: 'DELETE',
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error('Unable to sign out.');
-      }
-
-      setIsUnlocked(false);
-      setMobileMenuOpen(false);
-      setError('');
-    } catch {
-      window.alert(
-        'Unable to sign out. Please retry.'
-      );
-    }
+  const handleLogout = () => {
+    setIsUnlocked(false);
+    setMobileMenuOpen(false);
+    setPassword('');
+    setError('');
   };
-
-  // --------------------------------------------------
-  // LOADING SCREEN
-  // --------------------------------------------------
-
-  if (isChecking) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4F1EA]">
-
-        <div className="text-center">
-
-          <div className="w-8 h-8 border-4 border-gray-300 border-t-gray-900 rounded-full animate-spin mx-auto" />
-
-          <p className="text-xs text-gray-500 mt-3">
-            Loading admin...
-          </p>
-
-        </div>
-
-      </div>
-    );
-  }
 
   // --------------------------------------------------
   // ADMIN ACCESS SCREEN

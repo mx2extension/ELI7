@@ -194,7 +194,7 @@ const SOCIAL_LINKS = [
   },
   {
     name: 'LinkedIn',
-    url: 'https://www.linkedin.com/company/eli7foundation/',
+    url: 'https://www.linkedin.com/company/eli7-foundation/',
     icon: LinkedInIcon,
   },
   {
@@ -204,7 +204,7 @@ const SOCIAL_LINKS = [
   },
   {
     name: 'X',
-    url: 'https://x.com/eli7foundation',
+    url: 'https://x.com/elih7foundation',
     icon: XSocialIcon,
   },
   {
