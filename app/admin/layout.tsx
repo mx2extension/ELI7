@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { AdminPasswordContext } from './password-context';
 import { verifyAdminPassword } from './password-action';
 
 import {
@@ -121,6 +122,7 @@ export default function AdminLayout({
 
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [password, setPassword] = useState('');
+  const [apiPassword, setApiPassword] = useState('');
   const [error, setError] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -161,6 +163,7 @@ export default function AdminLayout({
         throw new Error(result.error || 'Access denied.');
       }
 
+      setApiPassword(password);
       setPassword('');
       setIsUnlocked(true);
     } catch (err) {
@@ -179,6 +182,7 @@ export default function AdminLayout({
   // --------------------------------------------------
 
   const handleLogout = () => {
+    setApiPassword('');
     setIsUnlocked(false);
     setMobileMenuOpen(false);
     setPassword('');
@@ -377,7 +381,9 @@ export default function AdminLayout({
 
         <div className="w-full min-w-0 p-3 sm:p-4 md:p-6 lg:p-10">
 
-          {children}
+          <AdminPasswordContext.Provider value={apiPassword}>
+            {children}
+          </AdminPasswordContext.Provider>
 
         </div>
 

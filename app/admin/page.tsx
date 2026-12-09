@@ -1,4 +1,5 @@
 'use client';
+import { useAdminPassword, adminPasswordHeader } from './password-context';
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase/client';
@@ -295,13 +296,14 @@ const campaignAdminUrl =
 // ==================================================
 
 async function fetchCampaignPage(
-  page: number
+  page: number, password: string
 ): Promise<CampaignResponse> {
   const response = await fetch(
     `${campaignAdminUrl}?page=${page}`,
     {
       method: 'GET',
       credentials: 'same-origin',
+      headers: { 'X-Admin-Password': adminPasswordHeader(password) },
       cache: 'no-store',
     }
   );
@@ -332,8 +334,8 @@ async function fetchCampaignPage(
   return result;
 }
 
-async function fetchCampaignMetrics(): Promise<CampaignMetrics> {
-  const firstPage = await fetchCampaignPage(1);
+async function fetchCampaignMetrics(password: string): Promise<CampaignMetrics> {
+  const firstPage = await fetchCampaignPage(1, password);
 
   const total = firstPage.total as number;
   const firstOrders = firstPage.orders || [];
@@ -379,7 +381,7 @@ async function fetchCampaignMetrics(): Promise<CampaignMetrics> {
 
   try {
     for (let page = 2; page <= totalPages; page++) {
-      const result = await fetchCampaignPage(page);
+      const result = await fetchCampaignPage(page, password);
 
       (result.orders || []).forEach((order) => {
         orders.set(order.id, order);
@@ -539,6 +541,7 @@ async function fetchDonationMetrics(): Promise<DonationMetrics> {
 // ==================================================
 
 export default function AdminDashboardPage() {
+  const apiPassword = useAdminPassword();
   const [donations, setDonations] =
     useState<DonationMetrics>({
       totalAmount: null,
@@ -579,7 +582,7 @@ export default function AdminDashboardPage() {
         campaignResult,
       ] = await Promise.allSettled([
         fetchDonationMetrics(),
-        fetchCampaignMetrics(),
+        fetchCampaignMetrics(apiPassword),
       ]);
 
       let hasError = false;

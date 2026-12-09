@@ -9,6 +9,13 @@ import {
 } from 'react';
 
 import QRCode from 'qrcode';
+import JSZip from 'jszip';
+
+function canvasPNG(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Unable to export PNG artwork.')), 'image/png');
+  });
+}
 
 import {
   Heart,
@@ -48,7 +55,6 @@ import {
   MLC_URL,
   type MLCStyle,
   generateMLCArtwork,
-  downloadMLCArtwork,
   getMLCTemplateName,
 } from '@/lib/make-love-contagious';
 
@@ -185,11 +191,28 @@ function XSocialIcon() {
     </svg>
   );
 }
+function FacebookIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="w-5 h-5"
+      aria-hidden="true"
+    >
+      <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.099 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.413c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.972h-1.513c-1.491 0-1.956.931-1.956 1.887v2.262h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.099 24 12.073Z" />
+    </svg>
+  );
+}
 
 const SOCIAL_LINKS = [
   {
+    name: 'Facebook',
+    url: 'https://www.facebook.com/profile.php?id=61590597776339',
+    icon: FacebookIcon,
+  },
+  {
     name: 'Instagram',
-    url: 'https://www.instagram.com/eli7foundation/',
+    url: 'https://www.instagram.com/elih7foundation/',
     icon: InstagramIcon,
   },
   {
@@ -1074,6 +1097,54 @@ function SocialParticipation() {
 // MAIN CLIENT
 // ==================================================
 
+function PrintPackFrontPreview({
+  message, invitation, artworkColor, designStyle, includeBackground,
+}: {
+  message: string;
+  invitation: string;
+  artworkColor: string;
+  designStyle: MLCStyle;
+  includeBackground: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    generateMLCArtwork({
+      message,
+      invitation,
+      artworkColor,
+      designStyle,
+      includeBackground,
+      templateVersion: MLC_TEMPLATE_VERSION,
+    }, 900)
+      .then((artwork) => {
+        if (!active || !canvasRef.current) return;
+        const canvas = canvasRef.current;
+        canvas.width = artwork.width;
+        canvas.height = artwork.height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Preview unavailable.');
+        context.drawImage(artwork, 0, 0);
+      })
+      .catch(() => { if (active) setFailed(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [message, invitation, artworkColor, designStyle, includeBackground]);
+
+  return (
+    <div className="relative aspect-[5/6] flex items-center justify-center overflow-hidden" style={includeBackground ? { backgroundColor: '#F4F1EA' } : transparentStyle} aria-busy={loading}>
+      <canvas ref={canvasRef} width={900} height={1080} className={`w-full h-full object-contain ${loading || failed ? 'invisible' : ''}`} aria-label="Complete personalized front-print artwork" />
+      {loading && <Loader2 className="absolute w-5 h-5 animate-spin text-[#008066]" aria-label="Loading front artwork" />}
+      {failed && <p role="alert" className="absolute inset-0 flex items-center justify-center p-2 text-center text-xs bg-[#FFFFFE] text-[#C62828]">Preview unavailable. Close and reopen to retry.</p>}
+    </div>
+  );
+}
+
 export default function MakeLoveContagiousClient() {
   const [message, setMessage] =
     useState('Do you need a pad?');
@@ -1114,6 +1185,7 @@ export default function MakeLoveContagiousClient() {
   const [showOrder, setShowOrder] = useState(false);
 
   const [downloading, setDownloading] = useState(false);
+  const [downloadNotice, setDownloadNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [accepted, setAccepted] = useState(false);
@@ -1130,6 +1202,7 @@ export default function MakeLoveContagiousClient() {
   const messageRef = useRef<HTMLCanvasElement>(null);
 
   const generatorRef = useRef<HTMLElement>(null);
+  const customizationRef = useRef<HTMLDivElement>(null);
   const backPrintRef = useRef<HTMLElement>(null);
   const previewSectionRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -1215,7 +1288,7 @@ export default function MakeLoveContagiousClient() {
   }, []);
 
   // ==================================================
-  // ROTATING MESSAGES
+  // ROTATING TEMPLATES AND MESSAGES
   // ==================================================
 
   useEffect(() => {
@@ -1235,6 +1308,10 @@ export default function MakeLoveContagiousClient() {
         return MLC_SLIDES[
           (index + 1) % MLC_SLIDES.length
         ];
+      });
+      setDesignStyle((current) => {
+        const index = MLC_TEMPLATES.findIndex((template) => template.id === current);
+        return MLC_TEMPLATES[(index + 1) % MLC_TEMPLATES.length].id;
       });
     }, 4000);
 
@@ -1476,7 +1553,14 @@ export default function MakeLoveContagiousClient() {
     setError('');
   }
 
+  function startCustomization() {
+    personalize();
+    setActivePanel('design');
+    scrollTo(customizationRef.current);
+  }
+
   function togglePanel(panel: PanelName) {
+    personalize();
     setActivePanel((current) =>
       current === panel ? null : panel
     );
@@ -1542,6 +1626,8 @@ export default function MakeLoveContagiousClient() {
 
   function openDownload() {
     personalize();
+    setAccepted(false);
+    setDownloadNotice('');
     setShowDownload(true);
   }
 
@@ -1561,14 +1647,32 @@ export default function MakeLoveContagiousClient() {
     setDownloading(true);
 
     try {
-      await downloadMLCArtwork({
+      const front = await generateMLCArtwork({
         message: message.trim(),
         invitation: invitation.trim(),
         artworkColor,
         designStyle,
         includeBackground: background,
         templateVersion: MLC_TEMPLATE_VERSION,
-      });
+      }, 4500);
+      const frontBlob = await canvasPNG(front);
+      front.width = front.height = 1;
+      const back = await generateBackPrintQR(4500);
+      const backBlob = await canvasPNG(back);
+      back.width = back.height = 1;
+      const zip = new JSZip();
+      zip.file(`01-front-${background ? 'patterned' : 'transparent'}.png`, frontBlob);
+      zip.file('02-back-official-qr.png', backBlob);
+      const pack = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      const url = URL.createObjectURL(pack);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'make-love-contagious-print-pack.zip';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setDownloadNotice('Print pack prepared. Check your downloads, then extract both PNG files.');
 
       setShowDownload(false);
     } catch (err) {
@@ -1745,10 +1849,10 @@ export default function MakeLoveContagiousClient() {
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => scrollTo(generatorRef.current)}
+                onClick={startCustomization}
                 className={`${buttonClass} bg-[#008066] text-white`}
               >
-                Create Your Message
+                Create My Own Design
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -1854,7 +1958,7 @@ export default function MakeLoveContagiousClient() {
                     aria-label={message}
                   />
 
-                  {previewLoading && (
+                  {(previewLoading || messageLoading) && (
                     <div className="absolute inset-0 bg-[#F4F1EA]/50 flex items-center justify-center">
                       <Loader2 className="w-6 h-6 animate-spin text-[#008066]" />
                     </div>
@@ -1883,6 +1987,8 @@ export default function MakeLoveContagiousClient() {
                       onClick={() => {
                         personalize();
                         setMessage(item);
+                        const template = MLC_TEMPLATES[index % MLC_TEMPLATES.length];
+                        if (template) setDesignStyle(template.id);
                       }}
                       className="min-w-5 min-h-8 flex items-center justify-center"
                     >
@@ -1900,6 +2006,7 @@ export default function MakeLoveContagiousClient() {
                 {!reducedMotion && (
                   <button
                     type="button"
+                    aria-label={autoRotate ? 'Pause example designs' : 'Resume example designs (changes template and message)'}
                     onClick={() => setAutoRotate(!autoRotate)}
                     className="flex items-center gap-1.5 text-xs font-bold text-[#008066]"
                   >
@@ -1915,15 +2022,24 @@ export default function MakeLoveContagiousClient() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 xl:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={startCustomization}
+                className={`${buttonClass} col-span-2 xl:col-span-1 bg-[#008066] text-white`}
+              >
+                <Palette className="w-4 h-4 shrink-0" />
+                Create My Own Design
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
               <button
                 type="button"
                 disabled={artworkUnavailable}
                 onClick={openDownload}
-                className={`${buttonClass} bg-[#008066] text-white`}
+                className={`${buttonClass} bg-[#FFFFFE] text-[#008066]`}
               >
                 <Download className="w-4 h-4" />
-                Download Artwork
+                Download Print Pack
               </button>
 
               <button
@@ -1938,7 +2054,7 @@ export default function MakeLoveContagiousClient() {
             </div>
 
             <p className="text-center text-[11px] text-[#293241]/65">
-              Free PNG · 4500 × 5400 pixels · Print anywhere
+              Customize for free or download the current design · Two PNG files · 4500 × 5400 pixels
             </p>
 
             <button
@@ -1954,10 +2070,13 @@ export default function MakeLoveContagiousClient() {
 
           {/* CUSTOMIZATION */}
 
-          <div className="space-y-3 lg:space-y-5">
+          <div ref={customizationRef} className="space-y-3 lg:space-y-5 scroll-mt-28" onFocusCapture={() => setAutoRotate(false)}>
             <h3 className="text-xl font-extrabold font-['Bricolage_Grotesque']">
               Make it yours.
             </h3>
+            <p className="text-sm leading-relaxed text-[#293241]/75">
+              Choose your template, write your own message, select your colours and background. Create a design that represents what you can freely give.
+            </p>
 
             <ResponsiveSection
               title="Choose your design"
@@ -2307,7 +2426,7 @@ export default function MakeLoveContagiousClient() {
               </p>
 
               <p className="border-t border-white/30 pt-3 text-xs font-bold">
-                Official campaign date to be announced.
+                Everyday is an opportunity to campaign for love - make your love contagious.
               </p>
             </div>
           </div>
@@ -2539,7 +2658,16 @@ export default function MakeLoveContagiousClient() {
 
       {studioVisible && !modalOpen && (
         <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FFFFFE] border-t-2 border-[#0A0A0A] p-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-          <div className="flex items-center gap-2 max-w-xl mx-auto">
+          <div className="flex items-stretch gap-1.5 max-w-xl mx-auto">
+            <button
+              type="button"
+              onClick={startCustomization}
+              aria-label="Create My Own Design"
+              className="flex-[1.3] min-w-0 min-h-11 px-1 bg-[#008066] text-white border-2 border-[#0A0A0A] flex items-center justify-center gap-1 text-[11px] leading-tight font-bold"
+            >
+              <Palette className="w-4 h-4 shrink-0" />
+              Create My Own Design
+            </button>
             {!previewVisible && (
               <button
                 type="button"
@@ -2555,22 +2683,30 @@ export default function MakeLoveContagiousClient() {
               type="button"
               disabled={artworkUnavailable}
               onClick={openDownload}
-              className="flex-1 min-h-11 bg-[#008066] text-white border-2 border-[#0A0A0A] flex items-center justify-center gap-2 text-xs font-bold disabled:opacity-50"
+              className="flex-1 min-w-0 min-h-11 px-1 bg-[#FFFFFE] text-[#008066] border-2 border-[#0A0A0A] flex items-center justify-center gap-1 text-[11px] leading-tight font-bold disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
-              Download
+              Print Pack
             </button>
 
             <button
               type="button"
               disabled={artworkUnavailable}
               onClick={openOrder}
-              className="flex-1 min-h-11 bg-[#FFD23F] border-2 border-[#0A0A0A] flex items-center justify-center gap-2 text-xs font-bold disabled:opacity-50"
+              className="flex-1 min-w-0 min-h-11 px-1 bg-[#FFD23F] border-2 border-[#0A0A0A] flex items-center justify-center gap-1 text-[11px] leading-tight font-bold disabled:opacity-50"
             >
               <Shirt className="w-4 h-4" />
               Order T-shirt
             </button>
           </div>
+        </div>
+      )}
+
+      {downloadNotice && (
+        <div role="status" className="fixed bottom-24 lg:bottom-5 right-4 left-4 sm:left-auto sm:max-w-sm z-50 bg-[#FFFFFE] border-2 border-[#008066] shadow-[4px_4px_0px_#0A0A0A] p-4 flex items-start gap-3 text-sm">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-[#008066]" />
+          <span className="flex-1">{downloadNotice}</span>
+          <button type="button" aria-label="Dismiss download notice" onClick={() => setDownloadNotice('')}><X className="w-5 h-5" /></button>
         </div>
       )}
 
@@ -2583,17 +2719,17 @@ export default function MakeLoveContagiousClient() {
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label="Download artwork"
+            aria-label="Review and download print pack"
             className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[7px_7px_0px_#0A0A0A] outline-none"
           >
             <div className="flex items-center justify-between p-5 border-b-2 border-[#0A0A0A]">
               <div>
                 <h2 className="text-lg font-extrabold">
-                  Download your artwork
+                  Review your print pack
                 </h2>
 
                 <p className="text-xs text-[#293241]/65">
-                  Free high-resolution PNG
+                  Free · Two PNG files in one ZIP
                 </p>
               </div>
 
@@ -2625,44 +2761,38 @@ export default function MakeLoveContagiousClient() {
                 </p>
               </div>
 
-              {renderAgreement()}
-
-              {[true, false].map((background) => (
-                <button
-                  key={String(background)}
-                  type="button"
-                  disabled={downloading}
-                  onClick={() => handleDownload(background)}
-                  className="w-full flex items-center gap-3 p-3 text-left border-2 border-[#0A0A0A] hover:border-[#008066] disabled:opacity-50"
-                >
-                  <div
-                    className="w-14 h-14 shrink-0 border border-[#0A0A0A] flex items-center justify-center"
-                    style={
-                      background
-                        ? patternStyle
-                        : transparentStyle
-                    }
-                  >
-                    <Heart className="w-6 h-6 text-[#008066]" />
-                  </div>
-
-                  <div className="flex-1">
-                    <p className="text-sm font-extrabold">
-                      {background
-                        ? 'With Background'
-                        : 'Transparent PNG'}
-                    </p>
-
-                    <p className="text-[11px] text-[#293241]/65">
-                      {background
-                        ? 'Includes the campaign pattern.'
-                        : 'Without the background pattern.'}
-                    </p>
-                  </div>
-
-                  <Download className="w-4 h-4 text-[#008066]" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="border-2 border-[#0A0A0A] p-2 space-y-2">
+                  <PrintPackFrontPreview
+                    message={message.trim()}
+                    invitation={invitation.trim()}
+                    artworkColor={artworkColor}
+                    designStyle={designStyle}
+                    includeBackground={includeBackground}
+                  />
+                  <p className="text-xs font-extrabold">01 · Front artwork</p>
+                  <p className="text-[10px]">{includeBackground ? 'Patterned PNG' : 'Transparent PNG'}</p>
+                </div>
+                <div className="border-2 border-[#0A0A0A] p-2 space-y-2">
+                  <QRPreview className="aspect-[5/6]" />
+                  <p className="text-xs font-extrabold">02 · Back artwork</p>
+                  <p className="text-[10px]">Official campaign QR · PNG</p>
+                </div>
+              </div>
+              <div className="bg-[#F4F1EA] p-3 space-y-2 text-xs leading-relaxed">
+                <p><strong>Selected format:</strong> {includeBackground ? 'With background' : 'Transparent PNG'}</p>
+                <p>{includeBackground ? 'The campaign pattern is part of the front image and will print with your design.' : 'The front image has no background pattern. Your shirt colour will show through transparent areas.'}</p>
+                <p><strong>Artwork colour:</strong> {artworkColourName} · <strong>Shirt colour:</strong> {shirtColourName}</p>
+                <p>Both PNG files are 4500 × 5400 pixels. Extract the ZIP and give both files to your printer. The front design and official back QR must be printed separately. The shirt colour is a preview, not a separate shirt image.</p>
+                <button type="button" disabled={downloading} onClick={() => { setShowDownload(false); setError(''); }} className="underline font-bold text-[#008066]">Return to studio to change selection</button>
+              </div>
+              <fieldset disabled={downloading} className="space-y-3">
+                {renderAgreement()}
+                <button type="button" disabled={!accepted || downloading} onClick={() => handleDownload(includeBackground)} className={`${buttonClass} w-full min-h-12 bg-[#008066] text-white`}>
+                  {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  {downloading ? 'Preparing both files...' : 'Confirm & Download Both Files'}
                 </button>
-              ))}
+              </fieldset>
 
               {error && (
                 <p
@@ -2679,20 +2809,6 @@ export default function MakeLoveContagiousClient() {
                   Generating your artwork...
                 </p>
               )}
-
-              <div className="bg-[#008066]/5 border border-[#008066]/30 p-3 space-y-3">
-                <p className="flex items-center gap-2 text-sm font-extrabold text-[#008066]">
-                  <QrCode className="w-5 h-5" />
-                  Don&apos;t forget the back!
-                </p>
-
-                <p className="text-xs leading-relaxed">
-                  Download the official QR artwork separately
-                  and print it on the back of your T-shirt.
-                </p>
-
-                <QRDownloadButton disabled={downloading} />
-              </div>
 
               <p className="text-xs leading-relaxed text-[#293241]/65">
                 When you wear your T-shirt, capture your

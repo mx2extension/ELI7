@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { isStoreAdmin } from '@/lib/store-server';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,6 +54,38 @@ function unauthorized() {
   );
 }
 
+// ==================================================
+// ADMIN PASSWORD VERIFICATION
+// No cookies, sessions or Supabase Auth.
+// ==================================================
+
+function validAdminPassword(request: NextRequest) {
+  const expected = process.env.ADMIN_PASSWORD;
+  const header = request.headers.get('x-admin-password');
+
+  if (!expected || !header || header.length > 50000) {
+    return false;
+  }
+
+  try {
+    const supplied = decodeURIComponent(header);
+
+    if (supplied.length > 4096) {
+      return false;
+    }
+
+    const digest = (value: string) =>
+      createHash('sha256').update(value).digest();
+
+    return timingSafeEqual(
+      digest(supplied),
+      digest(expected)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function validOrigin(request: NextRequest) {
   const origin = request.headers.get('origin');
 
@@ -68,11 +100,13 @@ function validOrigin(request: NextRequest) {
   }
 }
 
+// ==================================================
 // FETCH ORDERS
+// ==================================================
 
 export async function GET(request: NextRequest) {
   try {
-    if (!(await isStoreAdmin())) {
+    if (!validAdminPassword(request)) {
       return unauthorized();
     }
 
@@ -122,11 +156,13 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// ==================================================
 // UPDATE ORDER
+// ==================================================
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!(await isStoreAdmin())) {
+    if (!validAdminPassword(request)) {
       return unauthorized();
     }
 
@@ -266,7 +302,10 @@ export async function PATCH(request: NextRequest) {
       )
     ) {
       return json(
-        { error: 'The price of a paid or refunded order cannot be changed.' },
+        {
+          error:
+            'The price of a paid or refunded order cannot be changed.',
+        },
         400
       );
     }
@@ -276,7 +315,10 @@ export async function PATCH(request: NextRequest) {
 
     if (payment_status === 'paid' && total <= 0) {
       return json(
-        { error: 'Set the order price before marking it as paid.' },
+        {
+          error:
+            'Set the order price before marking it as paid.',
+        },
         400
       );
     }
@@ -308,7 +350,10 @@ export async function PATCH(request: NextRequest) {
 
     if (!data) {
       return json(
-        { error: 'This order has changed. Refresh and try again.' },
+        {
+          error:
+            'This order has changed. Refresh and try again.',
+        },
         409
       );
     }

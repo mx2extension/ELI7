@@ -1,4 +1,5 @@
 'use client';
+import { useAdminPassword, adminPasswordHeader } from '../password-context';
 
 import {
   useState,
@@ -404,6 +405,7 @@ function ArtworkPreview({
 // ==================================================
 
 export default function MakeLoveContagiousAdminPage() {
+  const apiPassword = useAdminPassword();
   const [orders, setOrders] =
     useState<MLCOrder[]>([]);
 
@@ -447,6 +449,7 @@ export default function MakeLoveContagiousAdminPage() {
         `/api/make-love-contagious/admin?page=${page}`,
         {
           cache: 'no-store',
+          headers: { 'X-Admin-Password': adminPasswordHeader(apiPassword) },
           credentials: 'same-origin',
         }
       );
@@ -482,7 +485,7 @@ export default function MakeLoveContagiousAdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, apiPassword]);
 
   useEffect(() => {
     void fetchOrders();
@@ -718,6 +721,7 @@ export default function MakeLoveContagiousAdminPage() {
           credentials: 'same-origin',
           headers: {
             'Content-Type': 'application/json',
+            'X-Admin-Password': adminPasswordHeader(apiPassword),
           },
           body: JSON.stringify({
             id: selectedOrder.id,

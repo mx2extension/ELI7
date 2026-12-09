@@ -5,6 +5,7 @@ import './globals.css';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MovingGlobeBg from '@/components/ui/MovingGlobeBg';
+import EngagementReminder from '@/components/ui/EngagementReminder';
 
 // Load the original ELI7 fonts
 const spaceGrotesk = Space_Grotesk({
@@ -313,6 +314,9 @@ export default function RootLayout({
           </main>
 
           <Footer />
+
+          {/* Global engagement reminders */}
+          <EngagementReminder />
         </div>
       </body>
     </html>
