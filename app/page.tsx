@@ -15,6 +15,11 @@ import {
   Quote,
   ChevronDown,
   Images,
+  Hand,
+  Accessibility,
+  MapPin,
+  Plus,
+  RefreshCw,
 } from 'lucide-react';
 
 interface PreviewItem {
@@ -767,11 +772,6 @@ export default function HomePage() {
             </div>
           </ScrollReveal>
         </div>
-        <div className="mt-6 flex justify-center">
-          <Link href="/impact" className="inline-flex items-center gap-2 bg-[#00897B] text-white font-bold px-6 py-3 border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] hover:-translate-y-1 transition-transform">
-            Discover Our Impact <ArrowUpRight className="w-5 h-5" />
-          </Link>
-        </div>
       </section>
 
       {/* 4. EXECUTIVE DIRECTOR'S PERSONAL MESSAGE */}
@@ -1274,7 +1274,6 @@ export default function HomePage() {
               <h2 className="text-3xl md:text-4xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Building lasting change.</h2>
               <p className="mt-2 text-[#293241]">Explore our ongoing initiatives, learning opportunities and community programs.</p>
             </div>
-            <Link href="/programs" className="inline-flex items-center gap-2 font-bold text-[#00897B]">Explore All Programs <ArrowUpRight className="w-5 h-5" /></Link>
           </div>
           {programs.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -1291,13 +1290,19 @@ export default function HomePage() {
               ))}
             </div>
           )}
+          <div className="mt-6 flex justify-start">
+            <Link href="/programs" className="inline-flex items-center gap-2 bg-white text-[#0A0A0A] font-bold text-xs uppercase px-4 py-2 border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A] w-fit hover:bg-[#00897B] hover:text-white transition-colors">
+              Explore All Programs <ArrowUpRight className="w-4 h-4" />
+            </Link>
+          </div>
         </ScrollReveal>
       </section>
 
       {/* MAKE LOVE CONTAGIOUS */}
       <section className="w-full max-w-7xl mx-auto px-6">
         <ScrollReveal>
-          <div className="grid lg:grid-cols-[1.3fr_1fr] items-center gap-8 bg-[#008066] border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] p-6 md:p-10">
+          <div className="relative isolate overflow-hidden grid lg:grid-cols-[1.3fr_1fr] items-center gap-8 bg-[#008066] border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] p-6 md:p-10">
+            <div aria-hidden="true" className="absolute inset-0 -z-10 pointer-events-none bg-no-repeat bg-center bg-cover opacity-[0.16]" style={{ backgroundImage: "url('https://res.cloudinary.com/drnrbfltr/image/upload/v1796971282/08463de7-b73f-4e8a-8e3c-e00ddbabb9d7.png')" }} />
             <div className="space-y-4 text-white">
               <p className="uppercase text-xs font-bold tracking-widest">A global movement by ELI7 Foundation</p>
               <h2 className="text-4xl md:text-5xl font-extrabold font-['Bricolage_Grotesque']">Make Love Contagious.</h2>
@@ -1305,8 +1310,8 @@ export default function HomePage() {
               <p className="leading-relaxed">Wear what you can freely offer. Create your own personalized artwork, download it for free and print it on a T-shirt wherever you are. No purchase required.</p>
               <Link href="/make-love-contagious" className="inline-flex items-center gap-2 bg-[#F4F1EA] text-[#008066] font-bold px-5 py-3 border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A]">Join the Movement <ArrowUpRight className="w-5 h-5" /></Link>
             </div>
-            <div className="flex flex-col items-center gap-4 py-3">
-              <Link href="/make-love-contagious" className="w-full max-w-[300px] aspect-[5/6] bg-[#F4F1EA] text-[#008066] border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] -rotate-3 hover:rotate-0 motion-reduce:transform-none transition-transform p-5 flex flex-col justify-between items-center text-center">
+            <div className="flex flex-col items-center gap-4 py-5 border-t border-white/20 lg:border-0 lg:py-3">
+              <Link href="/make-love-contagious" className="w-full max-w-[260px] sm:max-w-[300px] aspect-[5/6] bg-[#F4F1EA] text-[#008066] border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] -rotate-3 hover:rotate-0 motion-reduce:transform-none transition-transform p-5 flex flex-col justify-between items-center text-center">
                 <span className="font-extrabold text-2xl leading-tight">MAKE LOVE<br />CONTAGIOUS.</span>
                 <div className="w-full">
                   <p className="bg-[#008066] text-white p-3 font-extrabold text-2xl leading-tight uppercase">{['Do you need a pad?', 'Do you need a meal?', 'Do you need clothes?', 'Do you need footwear?', 'Do you need clothing accessories?', 'Need someone to talk to?', 'Need a hug?'][campaignIndex]}</p>
@@ -1323,9 +1328,54 @@ export default function HomePage() {
       {/* SUPPORT STORE */}
       <section className="w-full max-w-7xl mx-auto px-6">
         <ScrollReveal>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-[#F4F1EA] border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] p-6 md:p-8">
-            <div><p className="text-xs uppercase font-bold text-[#00897B]">ELI7 Support Store</p><h2 className="text-3xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Shop with purpose.</h2><p className="mt-2 text-[#293241]">Discover merchandise that supports our mission of inclusion and empowerment.</p></div>
-            <Link href="/store" className="shrink-0 inline-flex items-center gap-2 bg-[#293241] text-white font-bold px-5 py-3 border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A]">Visit Our Store <ArrowUpRight className="w-5 h-5" /></Link>
+          <div className="relative isolate overflow-hidden grid grid-cols-1 md:grid-cols-[1.15fr_1fr] items-center gap-8 bg-[#F4F1EA] border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] p-6 md:p-10">
+            <div className="space-y-4">
+              <p className="text-xs uppercase tracking-widest font-bold text-[#00897B]">ELI7 Support Store</p>
+              <h2 className="text-3xl md:text-4xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Shop with purpose.</h2>
+              <p className="text-[#293241] leading-relaxed">Fashion is another way we advocate for inclusion. Wear a message that starts conversations, celebrates diversity and supports our work.</p>
+              <Link href="/store" className="inline-flex items-center gap-2 bg-[#293241] text-white font-bold px-5 py-3 border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A]">Visit Our Store <ArrowUpRight className="w-5 h-5" /></Link>
+            </div>
+            <div className="relative isolate min-h-[250px] md:min-h-[300px] flex flex-col justify-end items-center overflow-hidden">
+              <img src="https://res.cloudinary.com/drnrbfltr/image/upload/v1795836313/b3c575ac-a9b0-46bc-b0e7-84dfb7618c89.png" alt="ELI7 Foundation cream advocacy T-shirt" loading="lazy" className="absolute inset-0 -z-20 w-full h-full object-contain mix-blend-multiply" />
+              <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#F4F1EA] via-transparent to-transparent" />
+              <Hand aria-hidden="true" className="absolute left-2 top-5 w-10 h-10 md:w-14 md:h-14 text-[#00897B] -rotate-12" strokeWidth={1.4} />
+              <Accessibility aria-hidden="true" className="absolute right-2 top-5 w-10 h-10 md:w-14 md:h-14 text-[#00897B]" strokeWidth={1.4} />
+              <Heart aria-hidden="true" className="absolute right-4 bottom-16 w-8 h-8 text-[#C62828]" strokeWidth={1.4} />
+              <p className="text-center text-xl md:text-2xl font-extrabold tracking-tight text-[#293241] font-['Bricolage_Grotesque']">Wear inclusion. Make it visible.</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#00897B]">Fashion · Expression · Belonging</p>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      {/* GLOBAL COMMUNITIES */}
+      <section aria-labelledby="global-communities-heading" className="w-full max-w-7xl mx-auto px-6">
+        <ScrollReveal>
+          <div className="max-w-3xl mx-auto text-center space-y-3">
+            <p className="text-xs uppercase tracking-widest font-bold text-[#00897B]">From Nigeria to the world</p>
+            <h2 id="global-communities-heading" className="text-3xl md:text-5xl font-extrabold text-[#293241] font-['Bricolage_Grotesque']">Inclusion knows no borders.</h2>
+            <p className="text-[#293241] leading-relaxed">Connect with the ELI7 global community. Bring people together, discover communities and share the work happening where you are.</p>
+          </div>
+          <div className="relative max-w-5xl mx-auto mt-6 md:mt-10">
+            <img src="https://res.cloudinary.com/drnrbfltr/image/upload/v1797057086/Global_Flag_Mosaic_with_ELI7_Nigeria_Emblem_1_dhvuge.png" alt="Illustrated world map filled with national flags, representing global connection" loading="lazy" decoding="async" className="block w-full h-auto" />
+            {[
+              { href: '/communities', label: 'Start a Community', shortLabel: 'Start Community', Icon: Plus, position: 'left-[19%] top-[32%]' },
+              { href: '/communities/explore', label: 'Find a Community', shortLabel: 'Find Community', Icon: MapPin, position: 'left-[72%] top-[48%]' },
+              { href: '/communities/update', label: 'Update Your Community', shortLabel: 'Update Community', Icon: RefreshCw, position: 'left-[40%] top-[76%]' },
+            ].map(({ href, label, shortLabel, Icon, position }) => (
+              <Link key={href} href={href} aria-label={label} className={`group absolute z-10 ${position} -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center min-h-[44px] gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00897B]`}>
+                <span aria-hidden="true" className="relative flex h-3 w-3 md:h-4 md:w-4">
+                  <span className="absolute inset-0 rounded-full bg-[#00897B] motion-safe:animate-ping opacity-75" />
+                  <span className="relative w-full h-full rounded-full bg-[#00897B] border-2 border-white shadow-sm" />
+                </span>
+                <span className="h-2 md:h-4 w-px bg-[#0A0A0A]" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 whitespace-nowrap bg-[#FFFFFE] text-[#0A0A0A] border-2 border-[#0A0A0A] shadow-[2px_2px_0px_#0A0A0A] md:shadow-[3px_3px_0px_#0A0A0A] px-1.5 py-1 md:px-3 md:py-2 text-[9px] sm:text-xs font-bold group-hover:bg-[#00897B] group-hover:text-white transition-colors">
+                  <Icon className="w-3 h-3 md:w-4 md:h-4 shrink-0" />
+                  <span className="md:hidden">{shortLabel}</span><span className="hidden md:inline">{label}</span>
+                  <ArrowUpRight className="hidden sm:block w-3 h-3 shrink-0" />
+                </span>
+              </Link>
+            ))}
           </div>
         </ScrollReveal>
       </section>

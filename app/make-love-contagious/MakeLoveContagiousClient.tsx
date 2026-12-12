@@ -8,6 +8,8 @@ import {
   type FormEvent,
 } from 'react';
 
+import HeroShirtShowcase from '@/components/make-love-contagious/HeroShirtShowcase';
+import AnimatedShirtMockup from '@/components/make-love-contagious/AnimatedShirtMockup';
 import QRCode from 'qrcode';
 import JSZip from 'jszip';
 
@@ -46,6 +48,7 @@ import {
 
 import {
   MLC_COLORS,
+  MLC_ARTWORK_COLORS,
   MLC_SIZES,
   MLC_MESSAGES,
   MLC_SLIDES,
@@ -99,6 +102,14 @@ const HASHTAGS = [
   '#ELI7Foundation',
   '#WearWhatYouCanGive',
 ];
+
+const MESSAGE_SUGGESTIONS = Array.from(new Set([
+  ...MLC_MESSAGES,
+  'Do you need a pad?',
+  'Do you need a wheelchair?',
+  'Do you need a hearing aid?',
+  'Do you need crutches?',
+]));
 
 type PanelName =
   | 'design'
@@ -380,18 +391,6 @@ async function generateBackPrintQR(
 
   const qrY = 1600;
 
-  ctx.fillStyle = green;
-
-  roundedRect(
-    qrX - 90,
-    qrY - 90,
-    qrSize + 180,
-    qrSize + 180,
-    110
-  );
-
-  ctx.fill();
-
   ctx.fillStyle = white;
 
   ctx.fillRect(
@@ -671,31 +670,6 @@ function CampaignQRCard({
   );
 }
 
-function MobileHeroQR() {
-  return (
-    <div className={`${panelClass} p-3 flex items-center gap-3`}>
-      <QRPreview className="w-[110px] sm:w-[145px] shrink-0" />
-
-      <div className="flex-1 min-w-0 space-y-2">
-        <p className="text-[10px] uppercase font-extrabold text-[#008066]">
-          Official Campaign QR
-        </p>
-
-        <p className="text-sm font-extrabold text-[#293241]">
-          Let others scan and join.
-        </p>
-
-        <p className="text-[11px] leading-relaxed text-[#293241]/70">
-          Download and print this artwork on the
-          back of your T-shirt.
-        </p>
-
-        <QRDownloadButton />
-      </div>
-    </div>
-  );
-}
-
 // ==================================================
 // RESPONSIVE SECTIONS
 // ==================================================
@@ -703,6 +677,7 @@ function MobileHeroQR() {
 function ResponsiveSection({
   title,
   description,
+  sectionId,
   icon,
   open,
   onToggle,
@@ -710,13 +685,14 @@ function ResponsiveSection({
 }: {
   title: string;
   description: string;
+  sectionId?: string;
   icon: ReactNode;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
 }) {
   return (
-    <div className="bg-[#FFFFFE] border-2 border-[#0A0A0A]">
+    <div id={sectionId} className="bg-[#FFFFFE] border-2 border-[#0A0A0A] scroll-mt-28" style={sectionId ? { overflowAnchor: 'none' } : undefined}>
 
       {/* Desktop: always expanded */}
 
@@ -788,9 +764,11 @@ function TemplateCard({
   template,
   selected,
   onSelect,
+  message, invitation, artworkColor, includeBackground, shirtColor,
 }: {
   template: (typeof MLC_TEMPLATES)[number];
   selected: boolean;
+  message: string; invitation: string; artworkColor: string; includeBackground: boolean; shirtColor: string;
   onSelect: () => void;
 }) {
   const canvasRef =
@@ -801,14 +779,16 @@ function TemplateCard({
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setFailed(false);
 
     generateMLCArtwork(
       {
-        message: 'Need someone to talk to?',
-        invitation: 'Please, ask me.',
-        artworkColor: '#008066',
+        message: message.trim(),
+        invitation: invitation.trim(),
+        artworkColor,
         designStyle: template.id,
-        includeBackground: false,
+        includeBackground,
         templateVersion: MLC_TEMPLATE_VERSION,
       },
       300
@@ -835,7 +815,7 @@ function TemplateCard({
     return () => {
       active = false;
     };
-  }, [template.id]);
+  }, [template.id, message, invitation, artworkColor, includeBackground]);
 
   return (
     <button
@@ -851,23 +831,22 @@ function TemplateCard({
     >
       <div
         className="relative aspect-[5/6] p-1.5 flex items-center justify-center"
-        style={patternStyle}
+        style={{ backgroundColor: includeBackground ? '#F4F1EA' : shirtColor }}
       >
         {loading && (
           <Loader2 className="absolute w-4 h-4 animate-spin text-[#008066]" />
         )}
 
-        {failed ? (
+        {failed && (
           <p className="text-[10px] font-bold text-center">
             Preview unavailable
           </p>
-        ) : (
+        )}
           <canvas
             ref={canvasRef}
-            className="w-full h-full object-contain"
-            aria-label={template.name}
+            className={`w-full h-full object-contain ${loading || failed ? 'invisible' : ''}`}
+            aria-label={`${template.name}: ${message}`}
           />
-        )}
 
         {selected && (
           <div className="absolute top-1 right-1 bg-[#008066] text-white p-1">
@@ -886,6 +865,7 @@ function TemplateCard({
         <p className="text-[10px] sm:text-xs font-extrabold">
           {template.name}
         </p>
+        <p className="mt-1 text-[10px] leading-snug break-words">{message}</p>
       </div>
     </button>
   );
@@ -1162,7 +1142,7 @@ export default function MakeLoveContagiousClient() {
     useState<MLCStyle>('signature');
 
   const [includeBackground, setIncludeBackground] =
-    useState(true);
+    useState(false);
 
   const [activePanel, setActivePanel] =
     useState<PanelName>(null);
@@ -1173,6 +1153,10 @@ export default function MakeLoveContagiousClient() {
   const [showGuidelines, setShowGuidelines] = useState(false);
 
   const [autoRotate, setAutoRotate] = useState(true);
+  const [galleryOffset, setGalleryOffset] = useState(0);
+  const [galleryPaused, setGalleryPaused] = useState(false);
+  const [galleryHovered, setGalleryHovered] = useState(false);
+  const [galleryFocused, setGalleryFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const [previewLoading, setPreviewLoading] = useState(true);
@@ -1207,7 +1191,53 @@ export default function MakeLoveContagiousClient() {
   const previewSectionRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
 
-  const modalOpen = showDownload || showOrder;
+  const [showGuide, setShowGuide] = useState(false);
+  const [guideRequested, setGuideRequested] = useState(false);
+  const guideSeen = useRef(false);
+  const pendingScroll = useRef<PanelName | 'preview'>(null);
+  const modalOpen = showDownload || showOrder || showGuide;
+  const steps = ['design', 'message', 'colours', 'background'] as const;
+  const stepIndex = activePanel ? steps.indexOf(activePanel) : -1;
+
+  useEffect(() => {
+    if ((!studioVisible && !guideRequested) || modalOpen || guideSeen.current) return;
+    guideSeen.current = true;
+    try {
+      if (localStorage.getItem('mlc-guide-v1')) return;
+      localStorage.setItem('mlc-guide-v1', '1');
+    } catch { /* Storage may be unavailable. */ }
+    setShowGuide(true);
+  }, [studioVisible, guideRequested, modalOpen]);
+
+  useEffect(() => {
+    if (!pendingScroll.current || modalOpen) return;
+    const target = pendingScroll.current;
+    pendingScroll.current = null;
+    const frame = requestAnimationFrame(() => {
+      const element = target === 'preview' ? previewSectionRef.current : document.getElementById(`mlc-step-${target}`);
+      element?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activePanel, modalOpen, reducedMotion]);
+
+  const galleryMessages = Array.from(new Set(MLC_MESSAGES));
+  const gallerySize = Math.min(7, galleryMessages.length, MLC_TEMPLATES.length);
+  const galleryInks = MLC_ARTWORK_COLORS.filter(ink => ink.hex !== shirtColor && !['#FFFFFF', '#F4F1EA'].includes(ink.hex));
+  const safeInks = ['#000000', '#293241'].includes(shirtColor) && !includeBackground ? MLC_ARTWORK_COLORS.filter(ink => ['#FFFFFF', '#F4F1EA'].includes(ink.hex)) : galleryInks;
+  const galleryExamples = Array.from({ length: gallerySize }, (_, i) => ({
+    message: galleryMessages[(galleryOffset * 3 + i) % galleryMessages.length],
+    ink: safeInks[(galleryOffset + i) % safeInks.length].hex,
+    prompt: /abused|violence|bullied|safety|discriminated/i.test(galleryMessages[(galleryOffset * 3 + i) % galleryMessages.length]) ? 'I can help you find support.' : invitation,
+    template: MLC_TEMPLATES[(galleryOffset + i) % MLC_TEMPLATES.length],
+  }));
+
+  useEffect(() => {
+    if (galleryPaused || galleryHovered || galleryFocused || reducedMotion || modalOpen || downloading) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setGalleryOffset(current => current + 1);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [galleryPaused, galleryHovered, galleryFocused, reducedMotion, modalOpen, downloading]);
 
   const artworkUnavailable =
     previewLoading ||
@@ -1219,7 +1249,7 @@ export default function MakeLoveContagiousClient() {
     getMLCTemplateName(designStyle);
 
   const artworkColourName =
-    MLC_COLORS.find(
+    MLC_ARTWORK_COLORS.find(
       (colour) => colour.hex === artworkColor
     )?.name || artworkColor;
 
@@ -1264,6 +1294,7 @@ export default function MakeLoveContagiousClient() {
     const preview = previewSectionRef.current;
 
     if (!studio || !preview) return;
+    if (typeof IntersectionObserver === 'undefined') return;
 
     const studioObserver = new IntersectionObserver(
       ([entry]) => {
@@ -1303,11 +1334,9 @@ export default function MakeLoveContagiousClient() {
 
     const timer = window.setInterval(() => {
       setMessage((current) => {
-        const index = MLC_SLIDES.indexOf(current);
-
-        return MLC_SLIDES[
-          (index + 1) % MLC_SLIDES.length
-        ];
+        const slides = MLC_SLIDES;
+        const unique = Array.from(new Set(slides));
+        return unique[(unique.indexOf(current) + 1) % unique.length];
       });
       setDesignStyle((current) => {
         const index = MLC_TEMPLATES.findIndex((template) => template.id === current);
@@ -1480,7 +1509,7 @@ export default function MakeLoveContagiousClient() {
       document.body.style.overflow =
         previousOverflow;
 
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
     };
   }, [modalOpen]);
 
@@ -1495,6 +1524,7 @@ export default function MakeLoveContagiousClient() {
       ) {
         setShowDownload(false);
         setShowOrder(false);
+        setShowGuide(false);
         setError('');
       }
 
@@ -1553,17 +1583,28 @@ export default function MakeLoveContagiousClient() {
     setError('');
   }
 
-  function startCustomization() {
+  function goToPanel(panel: Exclude<PanelName, null>) {
     personalize();
-    setActivePanel('design');
-    scrollTo(customizationRef.current);
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      if (activePanel === panel && !modalOpen) {
+        scrollTo(document.getElementById(`mlc-step-${panel}`));
+        return;
+      }
+      pendingScroll.current = panel;
+    }
+    setActivePanel(panel);
   }
 
-  function togglePanel(panel: PanelName) {
+  function startCustomization() {
+    setGuideRequested(true);
+    goToPanel('design');
+    if (window.matchMedia('(min-width: 1024px)').matches) scrollTo(customizationRef.current);
+  }
+
+  function togglePanel(panel: Exclude<PanelName, null>) {
     personalize();
-    setActivePanel((current) =>
-      current === panel ? null : panel
-    );
+    if (activePanel === panel) setActivePanel(null);
+    else goToPanel(panel);
   }
 
   function scrollTo(
@@ -1805,7 +1846,7 @@ export default function MakeLoveContagiousClient() {
   // ==================================================
 
   return (
-    <main className="min-h-screen max-w-7xl mx-auto px-4 sm:px-6 pt-8 md:pt-12 pb-28 lg:pb-16 space-y-8 md:space-y-12">
+    <main className="min-h-screen w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 pt-8 md:pt-12 pb-28 lg:pb-16 space-y-8 md:space-y-12">
 
       {/* HERO */}
 
@@ -1826,7 +1867,7 @@ export default function MakeLoveContagiousClient() {
           </button>
         </div>
 
-        <div className="grid lg:grid-cols-[1fr_280px] gap-6 lg:gap-10 items-center">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] gap-6 lg:gap-10 items-center">
           <div className="space-y-5">
             <h1 className="font-['Bricolage_Grotesque'] text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[0.98] text-[#293241]">
               Make Love{' '}
@@ -1864,6 +1905,15 @@ export default function MakeLoveContagiousClient() {
                 <QrCode className="w-4 h-4" />
                 Back-Print QR
               </button>
+
+              <a
+                href="/make-love-contagious-guide.pdf"
+                download="make-love-contagious-guide.pdf"
+                className={`${buttonClass} bg-[#FFFFFE] text-[#008066]`}
+              >
+                <Download className="w-4 h-4" />
+                Download Guide
+              </a>
             </div>
 
             <p className="flex items-center gap-2 text-xs font-bold text-[#008066]">
@@ -1872,13 +1922,12 @@ export default function MakeLoveContagiousClient() {
             </p>
           </div>
 
-          <div className="hidden lg:flex justify-end">
-            <CampaignQRCard compact />
+          <div className="w-full min-w-0 max-w-[440px] mx-auto lg:mx-0 lg:justify-self-end">
+            <HeroShirtShowcase
+              renderFront={(heroMessage, heroTemplate) => generateMLCArtwork({ message: heroMessage, invitation: 'Please, ask me.', artworkColor: '#008066', designStyle: heroTemplate, includeBackground: false, templateVersion: MLC_TEMPLATE_VERSION }, 900)}
+              renderBack={() => generateBackPrintQR(900)}
+            />
           </div>
-        </div>
-
-        <div className="lg:hidden">
-          <MobileHeroQR />
         </div>
 
         {shareFeedback && (
@@ -1910,13 +1959,13 @@ export default function MakeLoveContagiousClient() {
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-[1.05fr_0.95fr] gap-5 lg:gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-5 lg:gap-8 items-start">
 
           {/* LIVE PREVIEW */}
 
           <div
             ref={previewSectionRef}
-            className="space-y-3 lg:sticky lg:top-24 scroll-mt-24"
+            className="min-w-0 w-full space-y-3 lg:sticky lg:top-24 scroll-mt-24"
           >
             <div className={`${panelClass} overflow-hidden`}>
               <div className="flex items-center justify-between gap-3 px-4 py-3 border-b-2 border-[#0A0A0A]">
@@ -1976,8 +2025,8 @@ export default function MakeLoveContagiousClient() {
                 </div>
               </div>
 
-              <div className="border-t-2 border-[#0A0A0A] px-3 py-2 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-1">
+              <div className="border-t-2 border-[#0A0A0A] px-3 py-2 flex items-center justify-between gap-3 min-w-0">
+                <div className="flex flex-wrap flex-1 min-w-0 items-center gap-1">
                   {MLC_SLIDES.map((item, index) => (
                     <button
                       key={item}
@@ -1990,7 +2039,7 @@ export default function MakeLoveContagiousClient() {
                         const template = MLC_TEMPLATES[index % MLC_TEMPLATES.length];
                         if (template) setDesignStyle(template.id);
                       }}
-                      className="min-w-5 min-h-8 flex items-center justify-center"
+                      className="w-5 shrink-0 min-h-8 flex items-center justify-center"
                     >
                       <span
                         className={`h-2 transition-all ${
@@ -2008,7 +2057,7 @@ export default function MakeLoveContagiousClient() {
                     type="button"
                     aria-label={autoRotate ? 'Pause example designs' : 'Resume example designs (changes template and message)'}
                     onClick={() => setAutoRotate(!autoRotate)}
-                    className="flex items-center gap-1.5 text-xs font-bold text-[#008066]"
+                    className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-[#008066]"
                   >
                     {autoRotate ? (
                       <Pause className="w-4 h-4" />
@@ -2078,32 +2127,62 @@ export default function MakeLoveContagiousClient() {
               Choose your template, write your own message, select your colours and background. Create a design that represents what you can freely give.
             </p>
 
+            <button type="button" onClick={() => setShowGuide(true)} className="text-xs font-bold text-[#008066] underline underline-offset-4">How to use this studio</button>
+            <div className="lg:hidden space-y-2" aria-label="Customization progress">
+              <p className="text-xs font-bold text-[#008066]">{stepIndex < 0 ? 'Customize in four steps' : `Step ${stepIndex + 1} of 4`}</p>
+              <div className="grid grid-cols-4 gap-1">{steps.map((step, i) => <button key={step} type="button" aria-label={`Go to step ${i + 1}: ${step}`} aria-current={activePanel === step ? 'step' : undefined} onClick={() => goToPanel(step)} className={`min-h-11 border text-xs font-bold ${i === stepIndex ? 'bg-[#008066] text-white' : 'bg-[#F4F1EA] text-[#293241]'}`}>{i + 1}</button>)}</div>
+            </div>
             <ResponsiveSection
               title="Choose your design"
               description={templateName}
               icon={<LayoutGrid className="w-5 h-5" />}
+              sectionId="mlc-step-design"
               open={activePanel === 'design'}
               onToggle={() => togglePanel('design')}
             >
               <div className="space-y-3">
-                <p className="text-xs font-bold">
-                  Seven creative arrangements
-                </p>
-
-                <div className="max-h-[320px] overflow-y-auto lg:max-h-none lg:overflow-visible p-1">
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                    {MLC_TEMPLATES.map((template) => (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold">Explore campaign designs</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setGalleryOffset(value => value + gallerySize)} className="border border-[#0A0A0A] px-2 py-1 text-xs font-bold text-[#008066]">More designs</button>
+                    <button type="button" aria-pressed={galleryPaused} onClick={() => setGalleryPaused(value => !value)} className="border border-[#0A0A0A] px-2 py-1 text-xs font-bold text-[#008066]">{galleryPaused ? 'Play gallery' : 'Pause gallery'}</button>
+                  </div>
+                </div>
+                <p className="text-xs text-[#293241]/70">Different messages and creative arrangements. Select any design to personalize it.</p>
+                <div className="max-h-[420px] lg:max-h-[640px] overflow-y-auto min-w-0 p-1"
+                  onMouseEnter={() => setGalleryHovered(true)}
+                  onMouseLeave={() => setGalleryHovered(false)}
+                  onFocusCapture={() => setGalleryFocused(true)}
+                  onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setGalleryFocused(false); }}>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 min-w-0">
+                    {galleryExamples.map(({ template, message: exampleMessage, ink, prompt }) => (
                       <TemplateCard
-                        key={template.id}
+                        key={`${template.id}-${exampleMessage}-${ink}`}
                         template={template}
-                        selected={designStyle === template.id}
+                        message={exampleMessage}
+                        invitation={prompt}
+                        artworkColor={ink}
+                        includeBackground={includeBackground}
+                        shirtColor={shirtColor}
+                        selected={designStyle === template.id && message === exampleMessage && artworkColor === ink && invitation === prompt}
                         onSelect={() => {
                           personalize();
+                          setGalleryPaused(true);
+                          setMessage(exampleMessage);
+                          setArtworkColor(ink);
+                          setInvitation(prompt);
                           setDesignStyle(template.id);
                         }}
                       />
                     ))}
                   </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {MLC_TEMPLATES.map(template => (
+                    <button key={template.id} type="button" aria-pressed={designStyle === template.id} onClick={() => { personalize(); setDesignStyle(template.id); }} className={`border px-2 py-1 text-[10px] font-bold ${designStyle === template.id ? 'bg-[#008066] text-white border-[#008066]' : 'border-[#0A0A0A] text-[#293241]'}`}>
+                      {template.name}
+                    </button>
+                  ))}
                 </div>
 
                 <p className="text-xs text-[#293241]/70">
@@ -2117,7 +2196,7 @@ export default function MakeLoveContagiousClient() {
 
                 <button
                   type="button"
-                  onClick={() => setActivePanel('message')}
+                  onClick={() => goToPanel('message')}
                   className="lg:hidden w-full flex items-center justify-end gap-2 text-xs font-bold text-[#008066]"
                 >
                   Personalize message
@@ -2130,6 +2209,7 @@ export default function MakeLoveContagiousClient() {
               title="Personalize your message"
               description={message || 'Enter your message'}
               icon={<Type className="w-5 h-5" />}
+              sectionId="mlc-step-message"
               open={activePanel === 'message'}
               onToggle={() => {
                 personalize();
@@ -2142,7 +2222,7 @@ export default function MakeLoveContagiousClient() {
 
                   <select
                     value={
-                      MLC_MESSAGES.includes(message)
+                      MESSAGE_SUGGESTIONS.includes(message)
                         ? message
                         : ''
                     }
@@ -2156,7 +2236,7 @@ export default function MakeLoveContagiousClient() {
                       Write your own message
                     </option>
 
-                    {MLC_MESSAGES.map((item) => (
+                    {MESSAGE_SUGGESTIONS.map((item) => (
                       <option key={item} value={item}>
                         {item}
                       </option>
@@ -2204,7 +2284,7 @@ export default function MakeLoveContagiousClient() {
 
                 <button
                   type="button"
-                  onClick={() => setActivePanel('colours')}
+                  onClick={() => goToPanel('colours')}
                   className="lg:hidden w-full flex justify-end items-center gap-2 text-xs font-bold text-[#008066]"
                 >
                   Customize colours
@@ -2217,6 +2297,7 @@ export default function MakeLoveContagiousClient() {
               title="Artwork & shirt colours"
               description={`${artworkColourName} artwork · ${shirtColourName} shirt`}
               icon={<Palette className="w-5 h-5" />}
+              sectionId="mlc-step-colours"
               open={activePanel === 'colours'}
               onToggle={() => togglePanel('colours')}
             >
@@ -2249,7 +2330,7 @@ export default function MakeLoveContagiousClient() {
 
                 <button
                   type="button"
-                  onClick={() => setActivePanel('background')}
+                  onClick={() => goToPanel('background')}
                   className="lg:hidden w-full flex justify-end items-center gap-2 text-xs font-bold text-[#008066]"
                 >
                   Choose background
@@ -2266,12 +2347,13 @@ export default function MakeLoveContagiousClient() {
                   : 'Transparent PNG'
               }
               icon={<Layers className="w-5 h-5" />}
+              sectionId="mlc-step-background"
               open={activePanel === 'background'}
               onToggle={() => togglePanel('background')}
             >
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  {[true, false].map((background) => (
+                  {[false, true].map((background) => (
                     <button
                       key={String(background)}
                       type="button"
@@ -2309,14 +2391,14 @@ export default function MakeLoveContagiousClient() {
                 </div>
 
                 <p className="text-xs text-[#293241]/65">
-                  Both formats are available when downloading.
+                  Transparent PNG is the default. Choose Campaign Pattern if you prefer a printed background.
                 </p>
 
                 <button
                   type="button"
                   onClick={() => {
+                    pendingScroll.current = 'preview';
                     setActivePanel(null);
-                    scrollTo(previewSectionRef.current);
                   }}
                   className="lg:hidden w-full flex justify-end items-center gap-2 text-xs font-bold text-[#008066]"
                 >
@@ -2531,10 +2613,9 @@ export default function MakeLoveContagiousClient() {
             </p>
 
             <p className="text-sm leading-relaxed">
-              After downloading your personalized front
-              artwork, download our official campaign QR
-              artwork separately and print it on the back
-              of your T-shirt.
+              Your free print pack includes both your personalized
+              front artwork and the official campaign QR artwork.
+              You can also download the back-print QR separately below.
             </p>
 
             <p className="text-sm leading-relaxed">
@@ -2712,6 +2793,25 @@ export default function MakeLoveContagiousClient() {
 
       {/* DOWNLOAD MODAL */}
 
+      {showGuide && (
+        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4" onClick={() => setShowGuide(false)}>
+          <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="mlc-guide-title" tabIndex={-1} onClick={event => event.stopPropagation()} className={`${panelClass} w-full max-w-md max-h-[85dvh] overflow-y-auto p-5 space-y-4`}>
+            <div className="flex items-start justify-between gap-3"><Heart className="w-8 h-8 text-[#008066]"/><button type="button" aria-label="Close guide" onClick={() => setShowGuide(false)} className="p-2"><X className="w-5 h-5"/></button></div>
+            <h2 id="mlc-guide-title" className="text-2xl font-extrabold">Create your own message of love.</h2>
+            <p className="text-sm">Your personalized artwork is free. Follow these simple steps.</p>
+            <ol className="space-y-3 text-sm list-decimal pl-5">
+              <li><strong>Choose a design.</strong> Select one of the seven templates.</li>
+              <li><strong>Personalize your message.</strong> Write what you can freely offer and your invitation.</li>
+              <li><strong>Choose colours and background.</strong> Keep your message readable against the shirt.</li>
+              <li><strong>Review and print.</strong> Open Print Pack, accept the guidelines and download both PNG files in the ZIP. Extract them before printing.</li>
+            </ol>
+            <p className="text-xs bg-[#F4F1EA] p-3">Model illustrations are previews only. Print the official front artwork and back QR artwork, not the model.</p>
+            <button type="button" className={`${buttonClass} bg-[#008066] text-white w-full`} onClick={() => { startCustomization(); setShowGuide(false); }}>Create my artwork <ArrowRight className="w-4 h-4"/></button>
+            <a href="/make-love-contagious-guide.pdf" download className={`${buttonClass} w-full text-[#008066]`}><Download className="w-4 h-4"/> Download instruction guide (PDF)</a>
+            <button type="button" className="w-full text-xs font-bold" onClick={() => setShowGuide(false)}>Not now</button>
+          </div>
+        </div>
+      )}
       {showDownload && (
         <div className="fixed inset-0 z-[100] bg-black/60 p-4 flex items-center justify-center">
           <div
@@ -2761,6 +2861,13 @@ export default function MakeLoveContagiousClient() {
                 </p>
               </div>
 
+              <AnimatedShirtMockup message={message}
+              shirtColor={shirtColor}
+              artworkKey={JSON.stringify([message, invitation, artworkColor, designStyle, includeBackground])}
+              renderFront={() => generateMLCArtwork({ message: message.trim(), invitation: invitation.trim(), artworkColor, designStyle, includeBackground, templateVersion: MLC_TEMPLATE_VERSION }, 900)}
+              renderBack={() => generateBackPrintQR(900)}
+              onPause={() => setAutoRotate(false)}
+              onPlay={() => setAutoRotate(true)} rotating={false} compact />
               <div className="grid grid-cols-2 gap-3">
                 <div className="border-2 border-[#0A0A0A] p-2 space-y-2">
                   <PrintPackFrontPreview

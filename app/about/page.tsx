@@ -63,7 +63,7 @@ const boardMembers: BoardMember[] = [
     bio: 'President of ALN and a Hospitality Management professional specializing in strategic program management and operational execution. Acts as the primary anchor for organizational workflows, leveraging extensive management expertise to scale grassroots impact and drive strategic initiatives forward.',
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787737369/d2ab0c13-fa51-4d64-b2a3-765caa32c239.png',
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/in/amarachi-sunday-8b30891a6/',
   },
   {
     name: 'Deborah Birdling Bubwa',
@@ -71,7 +71,7 @@ const boardMembers: BoardMember[] = [
     bio: 'Founder and Executive Director of the Debbie Kauna Foundation, bringing over 8 years of dedicated service to advancing total inclusion for persons with disabilities, with a primary focus on empowering women and girls. A veteran advocate for accessible social growth, she provides strategic board governance and inclusive policy direction.',
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787384464/67b681d8-8c2b-4457-848e-25f523ac1df9.png',
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/in/debbiekaunafoundation/',
   },
   {
     name: 'Mr. John Asowata',
@@ -79,7 +79,7 @@ const boardMembers: BoardMember[] = [
     bio: 'Experienced business owner and esteemed pastor in Christ Embassy, combining entrepreneurial acumen with values-driven leadership. Offers seasoned governance oversight, ethical guidance, and strategic counsel to help shape the core direction of the ELI7 Foundation.',
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787385239/8c41a6b5-cf22-4c08-9eb2-8603853b9789.png',
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/company/eli7-foundation/',
   },
   {
     name: 'Dr. Mohammed Ladan',
@@ -87,7 +87,7 @@ const boardMembers: BoardMember[] = [
     bio: 'Director of Planning in Bauchi State, bringing extensive expertise in public policy, regional development, and strategic administration. Offers specialized insights into local governmental frameworks and sustainable community planning to strengthen the governance and outreach capacity of the ELI7 Foundation.',
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787384970/90a0c337-4893-442e-8c08-5d792ad7e970.png',
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/company/eli7-foundation/',
   },
   {
     name: 'Laura Chappell',

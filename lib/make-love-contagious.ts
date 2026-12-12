@@ -1,4 +1,3 @@
-
 import QRCode from 'qrcode';
 
 export const MLC_TEMPLATE_VERSION = 2;
@@ -11,6 +10,10 @@ export const MLC_URL =
 export const MLC_BACKGROUND =
   'https://res.cloudinary.com/drnrbfltr/image/upload/v1794763399/681d4e2f-777f-43b6-9624-31e52c494f44.png';
 
+// ==================================================
+// ORIGINAL COLOURS
+// ==================================================
+
 export const MLC_COLORS = [
   { name: 'Green', hex: '#008066' },
   { name: 'Cream', hex: '#F4F1EA' },
@@ -20,9 +23,15 @@ export const MLC_COLORS = [
   { name: 'Red', hex: '#C62828' },
 ];
 
+export const MLC_ARTWORK_COLORS = MLC_COLORS;
+
 export const MLC_SIZES = [
   'S', 'M', 'L', 'XL', 'XXL', 'XXXL',
 ];
+
+// ==================================================
+// CAMPAIGN MESSAGES
+// ==================================================
 
 export const MLC_SLIDES = [
   'Do you need a pad?',
@@ -32,6 +41,36 @@ export const MLC_SLIDES = [
   'Do you need clothing accessories?',
   'Need someone to talk to?',
   'Need a hug?',
+  'Do you need a wheelchair?',
+  'Do you need crutches?',
+  'Do you need a hearing aid?',
+  'Do you need a walking frame?',
+  'Need sign language support?',
+  'Do you need a white cane?',
+  'Do you need a prosthetic limb?',
+  'Need accessible transport?',
+  'Need help accessing a building?',
+  'Need help reading something?',
+  'Need help with printing?',
+  'Need school supplies?',
+  'Need help learning a skill?',
+  'Need help with groceries?',
+  'Need help using a computer?',
+  'Need accessible learning materials?',
+  'Are you being abused?',
+  'Are you experiencing violence?',
+  'Are you being bullied?',
+  'Need help finding safety?',
+  'Need someone you can trust?',
+  'Are you being discriminated against?',
+  'Are you feeling lonely?',
+  'Need a helping hand?',
+  'Need help finding support?',
+  'Need help with transport?',
+  'Need help finding a job?',
+  'Need help with digital skills?',
+  'Need help with childcare?',
+  'Need help with reading?',
 ];
 
 export const MLC_MESSAGES = [
@@ -42,6 +81,10 @@ export const MLC_MESSAGES = [
   'Need help with technology?',
   'Need someone to listen?',
 ];
+
+// ==================================================
+// ORIGINAL SEVEN TEMPLATES
+// ==================================================
 
 export const MLC_TEMPLATES = [
   {
@@ -94,6 +137,10 @@ export interface MLCDesign {
   templateVersion?: number;
 }
 
+// ==================================================
+// PRINT DIMENSIONS
+// ==================================================
+
 const W = 4500;
 const H = 5400;
 
@@ -105,6 +152,10 @@ const imageCache = new Map<
   string,
   Promise<HTMLImageElement>
 >();
+
+// ==================================================
+// IMAGE LOADING
+// ==================================================
 
 function loadImage(
   src: string
@@ -146,6 +197,10 @@ export function getMLCTemplateName(
   );
 }
 
+// ==================================================
+// COLOUR CONTRAST
+// ==================================================
+
 function contrastingColor(hex: string) {
   const value = hex.replace('#', '');
 
@@ -170,6 +225,10 @@ function contrastingColor(hex: string) {
     ? DARK
     : '#FFFFFF';
 }
+
+// ==================================================
+// ORIGINAL TYPOGRAPHY ENGINE
+// ==================================================
 
 function wrapText(
   ctx: CanvasRenderingContext2D,
@@ -258,6 +317,10 @@ function textBlock(
 
   ctx.restore();
 }
+
+// ==================================================
+// ORIGINAL GRAPHIC ELEMENTS
+// ==================================================
 
 function roundedBox(
   ctx: CanvasRenderingContext2D,
@@ -471,6 +534,10 @@ function speechBubble(
   ctx.restore();
 }
 
+// ==================================================
+// OPTIONAL CAMPAIGN BACKGROUND
+// ==================================================
+
 async function drawBackground(
   ctx: CanvasRenderingContext2D
 ) {
@@ -497,6 +564,10 @@ async function drawBackground(
     height
   );
 }
+
+// ==================================================
+// OFFICIAL CAMPAIGN QR CODE
+// ==================================================
 
 function drawQRCode(
   ctx: CanvasRenderingContext2D,
@@ -545,6 +616,10 @@ function drawQRCode(
 
   return size;
 }
+
+// ==================================================
+// FOUNDATION BRANDING
+// ==================================================
 
 async function drawBranding(
   ctx: CanvasRenderingContext2D,
@@ -605,6 +680,10 @@ async function drawBranding(
   );
 }
 
+// ==================================================
+// CLASSIC — LEGACY ORDER SUPPORT
+// ==================================================
+
 async function drawClassic(
   ctx: CanvasRenderingContext2D,
   design: MLCDesign,
@@ -644,6 +723,10 @@ async function drawClassic(
     );
   }
 }
+
+// ==================================================
+// MAIN ARTWORK GENERATOR
+// ==================================================
 
 export async function generateMLCArtwork(
   design: MLCDesign,
@@ -695,6 +778,8 @@ export async function generateMLCArtwork(
   const fixed = layer !== 'message';
   const dynamic = layer !== 'fixed';
 
+  // Transparent artwork by default.
+
   if (fixed && design.includeBackground) {
     await drawBackground(ctx);
   }
@@ -722,71 +807,46 @@ export async function generateMLCArtwork(
   if (style === 'signature') {
     if (fixed) {
       textBlock(
-        ctx, 'MAKE LOVE',
-        2250, 500, 3700, 550,
-        470, 900, heading, color
+        ctx,
+        'MAKE LOVE',
+        2250, 600, 3800, 560,
+        480, 900, heading, color
       );
 
       textBlock(
-        ctx, 'CONTAGIOUS.',
-        2250, 1040, 3950, 580,
-        490, 900, heading, color
+        ctx,
+        'CONTAGIOUS.',
+        2250, 1160, 3900, 560,
+        480, 900, heading, color
       );
 
       heart(
-        ctx, 3620, 1490,
-        320, GOLD, -0.25
+        ctx,
+        2250, 1650,
+        220, GOLD
       );
 
-      spark(ctx, 550, 480, 100, GOLD);
-      spark(ctx, 3980, 900, 110, GOLD);
-
-      ctx.save();
-
-      ctx.strokeStyle = GOLD;
-      ctx.lineWidth = 65;
-      ctx.lineCap = 'round';
-
-      ctx.beginPath();
-
-      ctx.moveTo(1050, 1510);
-
-      ctx.quadraticCurveTo(
-        2200, 1690,
-        3330, 1410
-      );
-
-      ctx.stroke();
-      ctx.restore();
-
-      brushstroke(
-        ctx, 290, 1830,
-        3920, 1430, color
-      );
-
-      heart(
-        ctx, 800, 3420,
-        340, GOLD, -0.2
-      );
-
-      speechBubble(
-        ctx, 1220, 3380,
-        2680, 490,
-        CREAM, color
+      roundedBox(
+        ctx,
+        320, 1900,
+        3860, 1370,
+        110, color
       );
 
       textBlock(
-        ctx, design.invitation,
-        2560, 3620, 2400, 350,
-        220, 700, body, DARK
+        ctx,
+        design.invitation,
+        2250, 3650, 3650, 460,
+        260, 700, body, color
       );
     }
 
     if (dynamic) {
       textBlock(
-        ctx, message,
-        2250, 2540, 3450, 1120,
-        540, 900, heading, inverse
+        ctx,
+        message,
+        2250, 2585, 3350, 1120,
+        570, 900, heading, inverse
       );
     }
   }
@@ -860,8 +920,15 @@ export async function generateMLCArtwork(
 
       ctx.restore();
 
-      spark(ctx, 550, 1690, 130, GOLD);
-      spark(ctx, 3920, 3270, 130, GOLD);
+      spark(
+        ctx, 550, 1690,
+        130, GOLD
+      );
+
+      spark(
+        ctx, 3920, 3270,
+        130, GOLD
+      );
 
       roundedBox(
         ctx, 450, 3450,
@@ -896,18 +963,37 @@ export async function generateMLCArtwork(
       ctx.lineWidth = 35;
 
       ctx.beginPath();
-      ctx.arc(2250, 2180, 1800, 0, Math.PI * 2);
+
+      ctx.arc(
+        2250,
+        2180,
+        1800,
+        0,
+        Math.PI * 2
+      );
+
       ctx.stroke();
 
       ctx.lineWidth = 12;
 
       ctx.beginPath();
-      ctx.arc(2250, 2180, 1710, 0, Math.PI * 2);
+
+      ctx.arc(
+        2250,
+        2180,
+        1710,
+        0,
+        Math.PI * 2
+      );
+
       ctx.stroke();
 
       ctx.restore();
 
-      heart(ctx, 2250, 730, 260, GOLD);
+      heart(
+        ctx, 2250, 730,
+        260, GOLD
+      );
 
       textBlock(
         ctx, 'MAKE LOVE',
@@ -921,8 +1007,15 @@ export async function generateMLCArtwork(
         330, 900, heading, color
       );
 
-      spark(ctx, 770, 2160, 100, GOLD);
-      spark(ctx, 3730, 2160, 100, GOLD);
+      spark(
+        ctx, 770, 2160,
+        100, GOLD
+      );
+
+      spark(
+        ctx, 3730, 2160,
+        100, GOLD
+      );
 
       textBlock(
         ctx, design.invitation,
@@ -930,7 +1023,10 @@ export async function generateMLCArtwork(
         210, 700, body, color
       );
 
-      heart(ctx, 2250, 3690, 160, color);
+      heart(
+        ctx, 2250, 3690,
+        160, color
+      );
     }
 
     if (dynamic) {
@@ -949,40 +1045,55 @@ export async function generateMLCArtwork(
   if (style === 'editorial') {
     if (fixed) {
       textBlock(
-        ctx, 'MAKE LOVE',
-        400, 550, 3650, 520,
-        470, 900, heading, color, 'left'
+        ctx,
+        'MAKE LOVE',
+        420, 600, 3660, 550,
+        470, 900, heading, color,
+        'left'
       );
 
       textBlock(
-        ctx, 'CONTAGIOUS.',
-        400, 1060, 3750, 550,
-        470, 900, heading, color, 'left'
+        ctx,
+        'CONTAGIOUS.',
+        420, 1150, 3660, 550,
+        470, 900, heading, color,
+        'left'
       );
 
       ctx.fillStyle = GOLD;
-      ctx.fillRect(400, 1450, 950, 60);
+
+      ctx.fillRect(
+        420,
+        1550,
+        3660,
+        45
+      );
 
       ctx.fillStyle = color;
-      ctx.fillRect(400, 1770, 55, 1530);
 
-      heart(
-        ctx, 3800, 1510,
-        260, GOLD, 0.15
+      ctx.fillRect(
+        420,
+        1850,
+        55,
+        1430
       );
 
       textBlock(
-        ctx, design.invitation,
-        400, 3630, 3700, 500,
-        250, 500, serif, color, 'left'
+        ctx,
+        design.invitation,
+        680, 3650, 3400, 460,
+        270, 700, body, color,
+        'left'
       );
     }
 
     if (dynamic) {
       textBlock(
-        ctx, message,
-        670, 2500, 3400, 1450,
-        550, 900, heading, color, 'left'
+        ctx,
+        message,
+        680, 2565, 3400, 1380,
+        580, 900, heading, color,
+        'left'
       );
     }
   }
@@ -1028,7 +1139,10 @@ export async function generateMLCArtwork(
         370, color, -0.2
       );
 
-      spark(ctx, 4000, 1390, 100, GOLD);
+      spark(
+        ctx, 4000, 1390,
+        100, GOLD
+      );
     }
 
     if (dynamic) {
@@ -1046,7 +1160,10 @@ export async function generateMLCArtwork(
 
   if (style === 'timeless') {
     if (fixed) {
-      heart(ctx, 2250, 470, 260, GOLD);
+      heart(
+        ctx, 2250, 470,
+        260, GOLD
+      );
 
       textBlock(
         ctx, 'Make Love',
@@ -1060,8 +1177,15 @@ export async function generateMLCArtwork(
         530, 700, serif, color
       );
 
-      spark(ctx, 600, 1890, 85, GOLD);
-      spark(ctx, 3900, 1890, 85, GOLD);
+      spark(
+        ctx, 600, 1890,
+        85, GOLD
+      );
+
+      spark(
+        ctx, 3900, 1890,
+        85, GOLD
+      );
 
       textBlock(
         ctx, design.invitation,
@@ -1079,7 +1203,9 @@ export async function generateMLCArtwork(
     }
   }
 
-  // Consistent foundation identity and QR placement.
+  // ==========================================
+  // FOUNDATION IDENTITY AND QR PLACEMENT
+  // ==========================================
 
   if (fixed) {
     await drawBranding(
@@ -1091,6 +1217,10 @@ export async function generateMLCArtwork(
 
   return canvas;
 }
+
+// ==================================================
+// HIGH-RESOLUTION PNG DOWNLOAD
+// ==================================================
 
 export async function downloadMLCArtwork(
   design: MLCDesign
