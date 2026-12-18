@@ -4,8 +4,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Target,
-  ShieldCheck,
+  MapPinned,
+  Network,
+  Accessibility,
   Users,
   Compass,
   Eye,
@@ -84,7 +85,7 @@ const boardMembers: BoardMember[] = [
   {
     name: 'Dr. Mohammed Ladan',
     role: 'Member',
-    bio: 'Director of Planning in Bauchi State, bringing extensive expertise in public policy, regional development, and strategic administration. Offers specialized insights into local governmental frameworks and sustainable community planning to strengthen the governance and outreach capacity of the ELI7 Foundation.',
+    bio: 'Ex-Director of Planning in Bauchi State, bringing extensive expertise in public policy, regional development, and strategic administration. Offers specialized insights into local governmental frameworks and sustainable community planning to strengthen the governance and outreach capacity of the ELI7 Foundation.',
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787384970/90a0c337-4893-442e-8c08-5d792ad7e970.png',
     linkedin: 'https://www.linkedin.com/company/eli7-foundation/',
@@ -165,7 +166,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
         {/* ROLE BADGE */}
 
         <div className="absolute left-3 top-3 z-10">
-          <span className="inline-flex items-center border-2 border-[#0A0A0A] bg-[#293241] px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A]">
+          <span className="inline-flex items-center border-2 border-[#0A0A0A] bg-[#293241]/90 px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A]">
             {member.role}
           </span>
         </div>
@@ -188,7 +189,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
             onClick={() => setIsExpanded(true)}
             aria-expanded={isExpanded}
             aria-label={`View details about ${member.name}`}
-            className="mt-4 inline-flex items-center gap-2 border-2 border-[#0A0A0A] bg-[#C62828] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A] transition-all duration-300 hover:bg-[#293241] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_#0A0A0A]"
+            className="mt-3 inline-flex items-center gap-2 border border-white/50 bg-[#293241]/90 px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A] transition-all duration-300 hover:bg-[#293241] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_#0A0A0A]"
           >
             <Eye className="h-3.5 w-3.5" />
             View Details
@@ -328,32 +329,32 @@ export default function AboutPage() {
   }, [isVideoPlaying]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-20 px-6 pb-20 pt-12 md:pt-16">
+    <div className="mx-auto max-w-7xl space-y-16 px-4 pb-20 pt-12 sm:px-6 md:space-y-24 md:pt-20">
 
       {/* 1. ABOUT US HERO SECTION */}
 
       <section className="space-y-8">
         <ScrollReveal variant="drop-down">
-          <div className="mx-auto max-w-3xl space-y-4 text-center">
-            <div className="inline-flex flex-wrap items-center justify-center gap-2">
-              <span className="border-2 border-[#0A0A0A] bg-[#C62828] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A]">
+          <div className="max-w-5xl space-y-5 text-left">
+            <div className="inline-flex flex-wrap items-center gap-3">
+              <span className="shadow-[3px_3px_0px_#0A0A0A] border-2 border-[#0A0A0A] bg-[#C62828] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
                 About ELI7 Foundation
               </span>
-              <span className="border-2 border-[#0A0A0A] bg-[#00897B] px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-[3px_3px_0px_#0A0A0A]">
+              <span className="shadow-[3px_3px_0px_#0A0A0A] border-2 border-[#0A0A0A] bg-[#00897B] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
                 Systemic Change & Nationwide Impact
               </span>
             </div>
 
-            <h1 className="font-['Bricolage_Grotesque'] text-4xl font-extrabold leading-tight tracking-tight text-[#293241] md:text-6xl">
+            <h1 className="font-['Bricolage_Grotesque'] text-4xl font-extrabold leading-[1.08] tracking-[-0.045em] text-[#293241] sm:text-5xl lg:text-7xl">
               Together, We Make Inclusion Real: Extending Love, Dismantling Poverty, and Building Independent Futures
             </h1>
           </div>
         </ScrollReveal>
 
         <ScrollReveal variant="fade-up">
-          <div className="grid grid-cols-1 items-center gap-8 border-2 border-[#0A0A0A] bg-[#FFFFFE] p-6 shadow-[10px_10px_0px_#0A0A0A] md:p-12 lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-center gap-8 border-y border-[#293241]/20 py-8 lg:gap-12 lg:py-12 lg:grid-cols-12">
 
-            <div className="space-y-6 text-lg font-medium leading-relaxed text-[#0A0A0A]/80 lg:col-span-7">
+            <div className="space-y-5 text-base font-normal leading-[1.85] md:text-lg text-[#0A0A0A]/80 lg:col-span-7">
               <p>
                 The <strong className="text-[#293241]">Extend Love Initiative Foundation (ELI7 Foundation)</strong> is a dynamic, <strong className="text-[#293241]">women-led organization</strong> operating nationwide across Nigeria, with deep foundational roots across Bauchi State and Northern Nigeria. We exist because temporary relief is never enough; true transformation requires building sustainable, self-reliant structures that permanently eradicate poverty and alter the heavy circumstances life has forced upon vulnerable populations.
               </p>
@@ -364,14 +365,14 @@ export default function AboutPage() {
 
             <div className="grid grid-cols-2 items-center gap-4 lg:col-span-5">
               <div className="space-y-4">
-                <div className="h-40 -rotate-1 transform overflow-hidden border-2 border-[#0A0A0A] bg-[#00897B] shadow-[4px_4px_0px_#0A0A0A] transition-transform hover:rotate-0">
+                <div className="h-40 sm:h-52 overflow-hidden border-2 border-[#0A0A0A] bg-[#00897B] shadow-[4px_4px_0px_#0A0A0A] transition-transform">
                   <img
                     src="https://res.cloudinary.com/drnrbfltr/image/upload/v1782108458/WhatsApp_Image_2026-05-27_at_1.57.49_PM_jzvkae.jpg"
                     alt="Community Outreach"
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="h-32 rotate-1 transform overflow-hidden border-2 border-[#0A0A0A] bg-[#C62828] shadow-[4px_4px_0px_#0A0A0A] transition-transform hover:rotate-0">
+                <div className="h-32 sm:h-44 overflow-hidden border-2 border-[#0A0A0A] bg-[#C62828] shadow-[4px_4px_0px_#0A0A0A] transition-transform">
                   <img
                     src="https://res.cloudinary.com/drnrbfltr/image/upload/v1787303925/fe62afc0-901d-42c3-b6ee-f77a48c90108.png"
                     alt="Empowering Young Girls"
@@ -381,7 +382,7 @@ export default function AboutPage() {
               </div>
 
               <div className="pt-6">
-                <div className="h-56 rotate-2 transform overflow-hidden border-2 border-[#0A0A0A] bg-[#293241] shadow-[4px_4px_0px_#0A0A0A] transition-transform hover:rotate-0">
+                <div className="h-56 sm:h-80 overflow-hidden border-2 border-[#0A0A0A] bg-[#293241] shadow-[4px_4px_0px_#0A0A0A] transition-transform">
                   <img
                     src="https://res.cloudinary.com/drnrbfltr/image/upload/v1787237711/622f2063-805e-4e64-891a-bae90ffb9705.png"
                     alt="Sustainable Structures"
@@ -393,7 +394,7 @@ export default function AboutPage() {
 
             <div className="grid grid-cols-1 gap-6 border-t-2 border-[#0A0A0A]/10 pt-6 md:grid-cols-3 lg:col-span-12">
               <div className="space-y-2 border-2 border-[#0A0A0A] bg-[#F4F1EA] p-5 shadow-[4px_4px_0px_#0A0A0A]">
-                <Users className="h-6 w-6 text-[#C62828]" />
+                <MapPinned className="h-7 w-7 text-[#C62828]" />
                 <h3 className="font-['Bricolage_Grotesque'] font-extrabold text-[#293241]">
                   Nationwide Reach
                 </h3>
@@ -403,7 +404,7 @@ export default function AboutPage() {
               </div>
 
               <div className="space-y-2 border-2 border-[#0A0A0A] bg-[#F4F1EA] p-5 shadow-[4px_4px_0px_#0A0A0A]">
-                <Target className="h-6 w-6 text-[#00897B]" />
+                <Network className="h-7 w-7 text-[#00897B]" />
                 <h3 className="font-['Bricolage_Grotesque'] font-extrabold text-[#293241]">
                   Systemic & Independent
                 </h3>
@@ -413,7 +414,7 @@ export default function AboutPage() {
               </div>
 
               <div className="space-y-2 border-2 border-[#0A0A0A] bg-[#F4F1EA] p-5 shadow-[4px_4px_0px_#0A0A0A]">
-                <ShieldCheck className="h-6 w-6 text-[#C62828]" />
+                <Accessibility className="h-7 w-7 text-[#C62828]" />
                 <h3 className="font-['Bricolage_Grotesque'] font-extrabold text-[#293241]">
                   Total Inclusion
                 </h3>
@@ -431,7 +432,7 @@ export default function AboutPage() {
 
       <section className="space-y-8">
         <ScrollReveal variant="fade-up">
-          <div className="border-b-2 border-[#0A0A0A] pb-4">
+          <div className="border-b border-[#293241]/25 pb-5">
             <span className="mb-2 inline-block border-2 border-[#0A0A0A] bg-[#C62828] px-3 py-1 text-xs font-bold uppercase text-white">
               Our Core Blueprint
             </span>
@@ -455,7 +456,7 @@ export default function AboutPage() {
                   </h3>
                 </div>
 
-                <p className="text-base font-medium leading-relaxed text-[#0A0A0A]/80 md:text-lg">
+                <p className="text-base font-normal leading-[1.8] text-[#0A0A0A]/80 md:text-lg">
                   To establish robust, independent systems that permanently tackle poverty and vulnerability, executing a well-structured roadmap of empowerment across Nigeria through:
                 </p>
 
@@ -495,7 +496,7 @@ export default function AboutPage() {
                   </h3>
                 </div>
 
-                <p className="text-base font-medium leading-relaxed text-[#0A0A0A]/80 md:text-lg">
+                <p className="text-base font-normal leading-[1.8] text-[#0A0A0A]/80 md:text-lg">
                   To pioneer a self-sustaining, equitable Nigerian society built upon robust community systems where:
                 </p>
 
@@ -529,7 +530,7 @@ export default function AboutPage() {
 
       <section className="space-y-6">
         <ScrollReveal variant="fade-up">
-          <div className="border-b-2 border-[#0A0A0A] pb-4">
+          <div className="border-b border-[#293241]/25 pb-5">
             <span className="mb-2 inline-block border-2 border-[#0A0A0A] bg-[#C62828] px-3 py-1 text-xs font-bold uppercase text-white">
               Executive Leadership
             </span>
@@ -540,7 +541,7 @@ export default function AboutPage() {
         </ScrollReveal>
 
         <ScrollReveal variant="slide-left">
-          <div className="grid grid-cols-1 items-center gap-8 border-2 border-[#0A0A0A] bg-[#FFFFFE] p-6 shadow-[12px_12px_0px_#0A0A0A] md:p-10 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-center gap-8 border-2 border-[#0A0A0A] bg-transparent p-6 shadow-[12px_12px_0px_#0A0A0A] md:p-10 lg:grid-cols-3">
             <div className="min-h-[300px] h-80 overflow-hidden border-2 border-[#0A0A0A] bg-[#00897B] shadow-[6px_6px_0px_#0A0A0A] lg:h-full">
               <img
                 src="https://res.cloudinary.com/drnrbfltr/image/upload/v1793938132/8bdc80dd-5550-4a23-a53d-48f45087ce7d.png"
@@ -549,12 +550,18 @@ export default function AboutPage() {
               />
             </div>
 
-            <div className="space-y-5 lg:col-span-2">
+            <div className="relative isolate overflow-hidden space-y-5 lg:col-span-2">
+              <img
+                src="https://res.cloudinary.com/drnrbfltr/image/upload/v1797611628/Make_Love_Contagious_Hand-Lettered_Graphic_lywsqj.png"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-contain opacity-[0.075] select-none"
+              />
               <h3 className="font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[#293241] md:text-3xl">
                 Lifting Communities Beyond Tomorrow
               </h3>
 
-              <div className="space-y-4 text-base font-medium leading-relaxed text-[#0A0A0A]/80 md:text-lg">
+              <div className="space-y-4 text-base font-normal leading-[1.8] text-[#0A0A0A]/80 md:text-lg">
                 <p>
                   &ldquo;Walking the ground across Bauchi State and communities throughout Northern Nigeria teaches you something profound: our people possess immense resilience, spirit, and dignity. While immediate comfort and relief bring warmth to a home in moments of hardship, true, lasting change requires us to look far beyond today. We are actively engineering self-sustaining structures that permanently take apart poverty and break the cycles of circumstance.
                 </p>
@@ -577,7 +584,7 @@ export default function AboutPage() {
 
       <section className="space-y-10 pt-6">
         <ScrollReveal variant="fade-up">
-          <div className="border-b-2 border-[#0A0A0A] pb-4">
+          <div className="border-b border-[#293241]/25 pb-5">
             <span className="mb-2 inline-block border-2 border-[#0A0A0A] bg-[#00897B] px-3 py-1 text-xs font-bold uppercase text-white">
               Governance & Oversight
             </span>
@@ -592,7 +599,7 @@ export default function AboutPage() {
 
         {/* Same responsive arrangement as the Team page */}
 
-        <div className="grid grid-cols-1 items-stretch gap-6 min-[420px]:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 min-[420px]:grid-cols-2 lg:grid-cols-4">
           {boardMembers.map((member, index) => (
             <ScrollReveal
               key={member.name}
@@ -653,7 +660,7 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-2">
           <ScrollReveal variant="slide-left">
             <div className="flex h-full flex-col overflow-hidden border-2 border-[#0A0A0A] bg-[#FFFFFE] shadow-[8px_8px_0px_#0A0A0A]">
-              <div className="relative h-64 overflow-hidden border-b-2 border-[#0A0A0A] bg-[#00897B]">
+              <div className="relative aspect-[16/10] overflow-hidden border-b-2 border-[#0A0A0A] bg-[#00897B]">
                 <img
                   src="https://res.cloudinary.com/drnrbfltr/image/upload/v1782108619/WhatsApp_Image_2026-05-27_at_1.57.51_PM_as7i9h.jpg"
                   alt="Children's Day Outreach"
@@ -669,7 +676,7 @@ export default function AboutPage() {
                   <h3 className="font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[#293241]">
                     A Simple Act of Care
                   </h3>
-                  <p className="text-base font-medium leading-relaxed text-[#0A0A0A]/80">
+                  <p className="text-base font-normal leading-[1.8] text-[#0A0A0A]/80">
                     ELI7 Foundation sparked into life around Children’s Day this year. What began as a simple, heartfelt desire to share clothes with children quickly evolved. Through connecting with friends and compassionate peers, we mobilized community resources, raising funds from our own pockets to surpass our initial goal—delivering food, drinks, and clothing directly to children and families who needed them most.
                   </p>
                 </div>
@@ -684,7 +691,7 @@ export default function AboutPage() {
 
           <ScrollReveal variant="slide-right">
             <div className="flex h-full flex-col overflow-hidden border-2 border-[#0A0A0A] bg-[#FFFFFE] shadow-[8px_8px_0px_#0A0A0A]">
-              <div className="relative h-64 overflow-hidden border-b-2 border-[#0A0A0A] bg-[#C62828]">
+              <div className="relative aspect-[16/10] overflow-hidden border-b-2 border-[#0A0A0A] bg-[#C62828]">
                 <img
                   src="https://res.cloudinary.com/drnrbfltr/image/upload/v1785749341/d91e64b3-cdd2-42a1-86fe-3b6aec7c090f.png"
                   alt="Menstrual Health Campaign"
@@ -700,7 +707,7 @@ export default function AboutPage() {
                   <h3 className="font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[#293241]">
                     Menstrual Hygiene & Digital Education
                   </h3>
-                  <p className="text-base font-medium leading-relaxed text-[#0A0A0A]/80">
+                  <p className="text-base font-normal leading-[1.8] text-[#0A0A0A]/80">
                     Building on our momentum, we are actively fundraising for our upcoming menstrual hygiene campaign. We aim to educate young girls in underserved areas on proper self-care during menstruation, supplying them with sanitary pads and essential hygiene kits. Additionally, we are developing an educational web application equipped with foundational knowledge and English/Hausa/Arabic translations to ensure wide accessibility.
                   </p>
                 </div>
@@ -730,7 +737,7 @@ export default function AboutPage() {
         </ScrollReveal>
 
         <ScrollReveal variant="fade-up">
-          <div className="border-2 border-[#0A0A0A] bg-[#FFFFFE] p-4 shadow-[12px_12px_0px_#0A0A0A] md:p-8">
+          <div className="shadow-[12px_12px_0px_#0A0A0A] border-2 border-[#0A0A0A] bg-transparent p-2 md:p-3">
             <div
               ref={videoSectionRef}
               className="relative aspect-video w-full overflow-hidden border-2 border-[#0A0A0A] bg-[#293241] shadow-[6px_6px_0px_#0A0A0A]"
@@ -805,7 +812,7 @@ export default function AboutPage() {
                 <h3 className="font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[#293241]">
                   Online Donation
                 </h3>
-                <p className="text-base font-medium leading-relaxed text-[#0A0A0A]/80">
+                <p className="text-base font-normal leading-[1.8] text-[#0A0A0A]/80">
                   Use our secure online payment systems to make a one-time or recurring gift that instantly fuels our community campaigns and structural projects.
                 </p>
               </div>
@@ -824,22 +831,22 @@ export default function AboutPage() {
           {/* Bank Transfer */}
 
           <ScrollReveal variant="fade-up" delay={200}>
-            <div className="flex h-full flex-col justify-between space-y-6 border-2 border-[#0A0A0A] bg-[#FFFDE7] p-8 shadow-[8px_8px_0px_#0A0A0A]">
+            <div className="flex h-full flex-col justify-between space-y-6 border-2 border-[#0A0A0A] bg-[#F4F1EA] p-8 shadow-[8px_8px_0px_#0A0A0A]">
               <div className="space-y-4">
-                <div className="flex h-14 w-14 items-center justify-center border-2 border-[#0A0A0A] bg-[#FBC02D] text-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A]">
+                <div className="flex h-14 w-14 items-center justify-center border-2 border-[#0A0A0A] bg-[#293241] text-white shadow-[3px_3px_0px_#0A0A0A]">
                   <Gift className="h-7 w-7" />
                 </div>
                 <h3 className="font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[#293241]">
                   Bank Transfer
                 </h3>
-                <p className="text-base font-medium leading-relaxed text-[#0A0A0A]/80">
+                <p className="text-base font-normal leading-[1.8] text-[#0A0A0A]/80">
                   Directly support our accounts. Send funds safely via Zenith Bank (Dollar Account) or First Bank (Naira Account) to sustain our ongoing outreach.
                 </p>
               </div>
               <div className="border-t-2 border-[#0A0A0A]/10 pt-4">
                 <Link
                   href="/donate"
-                  className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#293241] transition-colors hover:text-[#F57F17]"
+                  className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#293241] transition-colors hover:text-[#00897B]"
                 >
                   <span>View Accounts</span>
                   <ArrowRight className="h-4 w-4" />
@@ -859,7 +866,7 @@ export default function AboutPage() {
                 <h3 className="font-['Bricolage_Grotesque'] text-2xl font-extrabold text-[#293241]">
                   Volunteer & In-Kind
                 </h3>
-                <p className="text-base font-medium leading-relaxed text-[#0A0A0A]/80">
+                <p className="text-base font-normal leading-[1.8] text-[#0A0A0A]/80">
                   Partner with us by offering your time, skills, or contributing physical items such as sanitary kits, learning materials, and food supplies.
                 </p>
               </div>

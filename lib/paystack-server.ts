@@ -5,15 +5,21 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const paystackSecretKey = process.env.PAYSTACK_SECRET_KEY;
 
 if (!supabaseUrl) {
-  throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL environment variable.');
+  throw new Error(
+    'Missing NEXT_PUBLIC_SUPABASE_URL environment variable.'
+  );
 }
 
 if (!serviceRoleKey) {
-  throw new Error('Missing SUPABASE_SERVICE_ROLE_KEY environment variable.');
+  throw new Error(
+    'Missing SUPABASE_SERVICE_ROLE_KEY environment variable.'
+  );
 }
 
 if (!paystackSecretKey) {
-  throw new Error('Missing PAYSTACK_SECRET_KEY environment variable.');
+  throw new Error(
+    'Missing PAYSTACK_SECRET_KEY environment variable.'
+  );
 }
 
 export const supabaseAdmin = createClient(
@@ -27,14 +33,17 @@ export const supabaseAdmin = createClient(
   }
 );
 
-export async function verifyAndMarkDonationPaid(reference: string) {
-  const { data: donation, error: donationError } = await supabaseAdmin
-    .from('donations')
-    .select(
-      'id, donor_name, email, phone, amount, currency, purpose, payment_status, payment_reference'
-    )
-    .eq('payment_reference', reference)
-    .maybeSingle();
+export async function verifyAndMarkDonationPaid(
+  reference: string
+) {
+  const { data: donation, error: donationError } =
+    await supabaseAdmin
+      .from('donations')
+      .select(
+        'id, donor_name, email, phone, amount, currency, purpose, payment_status, payment_reference'
+      )
+      .eq('payment_reference', reference)
+      .maybeSingle();
 
   if (donationError) {
     throw new Error(
@@ -96,24 +105,27 @@ export async function verifyAndMarkDonationPaid(reference: string) {
   }
 
   const metadata =
-    transaction.metadata && typeof transaction.metadata === 'object'
+    transaction.metadata &&
+    typeof transaction.metadata === 'object'
       ? (transaction.metadata as Record<string, unknown>)
       : {};
 
   const frequency =
-    typeof metadata.frequency === 'string' && metadata.frequency.trim()
+    typeof metadata.frequency === 'string' &&
+    metadata.frequency.trim()
       ? metadata.frequency.trim()
       : 'one_time';
 
   const planCode =
-    typeof metadata.plan_code === 'string' && metadata.plan_code.trim()
+    typeof metadata.plan_code === 'string' &&
+    metadata.plan_code.trim()
       ? metadata.plan_code.trim()
       : null;
 
   const { error: updateError } = await supabaseAdmin
     .from('donations')
     .update({
-      payment_status: 'paid',
+      payment_status: 'successful',
       transaction_id: String(transaction.id),
       payment_reference: reference,
     })

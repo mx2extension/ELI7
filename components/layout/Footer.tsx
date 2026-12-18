@@ -337,7 +337,7 @@ export default function Footer() {
             </a>
 
             <a
-              href="https://instagram.com/eli7foundation"
+              href="https://instagram.com/elih7foundation"
               target="_blank"
               rel="noopener noreferrer"
               className="w-10 h-10 border-2 border-white/25 flex items-center justify-center text-[#FFFFFE]/80 hover:text-white hover:border-[#C62828] hover:bg-[#C62828] transition-colors"

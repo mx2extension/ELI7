@@ -85,15 +85,15 @@ const boardMembers: BoardMember[] = [
     bio: 'Experienced business owner and esteemed pastor in Christ Embassy, combining entrepreneurial acumen with values-driven leadership. Offers seasoned governance oversight, ethical guidance, and strategic counsel to help shape the core direction of the ELI7 Foundation.',
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787385239/8c41a6b5-cf22-4c08-9eb2-8603853b9789.png',
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/company/eli7-foundation/',
   },
   {
     name: 'Dr. Mohammed Ladan',
     role: 'Member',
-    bio: 'Director of Planning in Bauchi State, bringing extensive expertise in public policy, regional development, and strategic administration. Offers specialized insights into local governmental frameworks and sustainable community planning to strengthen the governance and outreach capacity of the ELI7 Foundation.',
+    bio: 'Ex-Director of Planning in Bauchi State, bringing extensive expertise in public policy, regional development, and strategic administration. Offers specialized insights into local governmental frameworks and sustainable community planning to strengthen the governance and outreach capacity of the ELI7 Foundation.',
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1787384970/90a0c337-4893-442e-8c08-5d792ad7e970.png',
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/company/eli7-foundation/',
   },
 
   {
@@ -166,7 +166,7 @@ const teamMembers: TeamMember[] = [
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1795789773/2a4dd34f-4f88-4d93-a83a-be94ef06a8f3.png',
     location: 'Nigeria',
     linkedin:
-      'https://www.linkedin.com/in/zainab-aliyu-ahmad-9b8a4b24b/',
+      'https://www.linkedin.com/company/eli7-foundation/',
   },
   {
     name: 'Nathaniel Allahmagani',
@@ -182,7 +182,7 @@ const teamMembers: TeamMember[] = [
     {
     name: 'Evans Light',
     role: 'Team Member',
-    area: 'Community Engagement & Strategic Partnerships Lead or Programs',
+    area: 'Community Engagement & Strategic Partnerships Lead',
     bio: "Community leads local language facilitation, community outreach, and strategic partnerships at the ELI7 Foundation, ensuring clear, accessible communication across communities in Bauchi State. He also plays a key role in the foundation's partnership with the Bauchi State Development Initiative (BDI), supporting structured, long-term strategies aimed at advancing economic standards and sustainable opportunity across the state.",
     image:
       'https://res.cloudinary.com/drnrbfltr/image/upload/v1795793610/3fd61c7f-d852-453a-8e58-c41809f31732.png',

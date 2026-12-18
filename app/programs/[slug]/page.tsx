@@ -213,34 +213,53 @@ export default async function ProgramDetailPage({
     imagesResult,
   ] = await Promise.all([
 
+    // VIDEOS — NEWEST FIRST
+
     supabase
       .from('program_videos')
       .select('*')
       .eq('program_id', program.id)
       .eq('is_published', true)
-      .order('sort_order', { ascending: true }),
+      .order('created_at', {
+        ascending: false,
+        nullsFirst: false,
+      }),
+
+    // SESSIONS — NEWEST FIRST
 
     supabase
       .from('program_sessions')
       .select('*')
       .eq('program_id', program.id)
       .eq('is_published', true)
-      .order('sort_order', { ascending: true })
-      .order('starts_at', { ascending: true }),
+      .order('created_at', {
+        ascending: false,
+        nullsFirst: false,
+      }),
+
+    // RESOURCES — NEWEST FIRST
 
     supabase
       .from('program_resources')
       .select('*')
       .eq('program_id', program.id)
       .eq('is_published', true)
-      .order('sort_order', { ascending: true }),
+      .order('created_at', {
+        ascending: false,
+        nullsFirst: false,
+      }),
+
+    // GALLERY IMAGES — NEWEST FIRST
 
     supabase
       .from('program_images')
       .select('*')
       .eq('program_id', program.id)
       .eq('is_published', true)
-      .order('sort_order', { ascending: true }),
+      .order('created_at', {
+        ascending: false,
+        nullsFirst: false,
+      }),
 
   ]);
 

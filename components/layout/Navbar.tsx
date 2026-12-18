@@ -48,7 +48,6 @@ const navigation: NavigationItem[] = [
     items: [
       { name: 'News Articles', href: '/news' },
       { name: 'Stories', href: '/stories' },
-      { name: 'Gallery', href: '/gallery' },
     ],
   },
   {
@@ -67,7 +66,7 @@ const navigation: NavigationItem[] = [
   {
     name: 'Store',
     items: [
-      { name: 'Merchandise', href: '/store' },
+      { name: 'Our Store', href: '/store' },
       {
         name: 'Make Love Contagious',
         href: '/make-love-contagious',
