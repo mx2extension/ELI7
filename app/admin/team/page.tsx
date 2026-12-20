@@ -12,6 +12,8 @@ import Link from 'next/link';
 import JsBarcode from 'jsbarcode';
 import QRCode from 'qrcode';
 
+import IDCardDesigner from './IDCardDesigner';
+
 import { useAdminPassword } from '../password-context';
 
 import {
@@ -106,17 +108,17 @@ const emptyForm: ProfileForm = {
 };
 
 // ==================================================
-// STYLING
+// STYLES
 // ==================================================
 
 const box =
   'border-2 border-[#0A0A0A] bg-[#FFFFFE] shadow-[5px_5px_0px_#0A0A0A]';
 
 const control =
-  'w-full border-2 border-[#293241] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#00897B] focus:ring-2 focus:ring-[#00897B]/20';
+  'w-full border-2 border-[#293241] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#008066] focus:ring-2 focus:ring-[#008066]/20';
 
 const button =
-  'inline-flex min-h-10 items-center justify-center gap-2 border-2 border-[#0A0A0A] px-3 py-2 text-xs font-bold transition-colors hover:bg-[#F4F1EA] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-10 items-center justify-center gap-2 border-2 border-[#0A0A0A] bg-white px-3 py-2 text-xs font-bold transition-colors hover:bg-[#F4F1EA] disabled:cursor-not-allowed disabled:opacity-50';
 
 const primary =
   'inline-flex min-h-10 items-center justify-center gap-2 border-2 border-[#0A0A0A] bg-[#008066] px-4 py-2.5 text-sm font-bold text-white shadow-[3px_3px_0px_#0A0A0A] hover:bg-[#006C57] disabled:cursor-not-allowed disabled:opacity-50';
@@ -136,25 +138,32 @@ function todayInLagos() {
     day: '2-digit',
   }).formatToParts(new Date());
 
-  const part = (type: string) =>
-    parts.find(p => p.type === type)?.value ?? '';
+  const get = (type: string) =>
+    parts.find(part => part.type === type)?.value || '';
 
   return [
-    part('year'),
-    part('month'),
-    part('day'),
+    get('year'),
+    get('month'),
+    get('day'),
   ].join('-');
+}
+
+function verificationUrl(code: string) {
+  return (
+    'https://eli7foundation.org/verify/member#code=' +
+    encodeURIComponent(code)
+  );
 }
 
 function canDownload(member: Member) {
   return (
     member.credential_status === 'active' &&
     member.membership_status === 'active' &&
+    Boolean(member.credential_code) &&
     (
       !member.expires_at ||
       member.expires_at >= todayInLagos()
-    ) &&
-    Boolean(member.credential_code)
+    )
   );
 }
 
@@ -175,10 +184,6 @@ function credentialLabel(member: Member) {
   return member.credential_status;
 }
 
-function verificationUrl(code: string) {
-  return `https://eli7foundation.org/verify/member#code=${encodeURIComponent(code)}`;
-}
-
 function fromMember(member: Member): ProfileForm {
   return {
     name: member.name,
@@ -193,6 +198,13 @@ function fromMember(member: Member): ProfileForm {
     display_order: member.display_order,
     membership_status: member.membership_status,
   };
+}
+
+function getError(error: unknown, fallback: string) {
+  return (
+    (error as { message?: string })?.message ||
+    fallback
+  );
 }
 
 // ==================================================
@@ -242,21 +254,20 @@ function canvasToBlob(
   canvas: HTMLCanvasElement
 ): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      blob => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject(new Error('PNG generation failed.'));
-        }
-      },
-      'image/png'
-    );
+    canvas.toBlob(blob => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(
+          new Error('PNG generation failed.')
+        );
+      }
+    }, 'image/png');
   });
 }
 
 // ==================================================
-// DOWNLOAD BARCODE OR QR CODE
+// DOWNLOAD INDIVIDUAL CODES
 // ==================================================
 
 async function downloadCredential(
@@ -264,8 +275,13 @@ async function downloadCredential(
   type: CodeType,
   format: DownloadFormat
 ) {
-  if (!canDownload(member) || !member.credential_code) {
-    throw new Error('This credential is not active.');
+  if (
+    !canDownload(member) ||
+    !member.credential_code
+  ) {
+    throw new Error(
+      'This credential is not active.'
+    );
   }
 
   const code = member.credential_code;
@@ -294,7 +310,8 @@ async function downloadCredential(
         filename
       );
     } else {
-      const canvas = document.createElement('canvas');
+      const canvas =
+        document.createElement('canvas');
 
       renderBarcode(canvas, code);
 
@@ -330,7 +347,8 @@ async function downloadCredential(
       filename
     );
   } else {
-    const canvas = document.createElement('canvas');
+    const canvas =
+      document.createElement('canvas');
 
     await QRCode.toCanvas(canvas, url, {
       width: 1200,
@@ -418,15 +436,18 @@ function QRCodePreview({
     setImage('');
     setFailed(false);
 
-    QRCode.toDataURL(verificationUrl(code), {
-      width: 600,
-      margin: 4,
-      errorCorrectionLevel: 'M',
-      color: {
-        dark: '#000000',
-        light: '#FFFFFF',
-      },
-    })
+    QRCode.toDataURL(
+      verificationUrl(code),
+      {
+        width: 600,
+        margin: 4,
+        errorCorrectionLevel: 'M',
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF',
+        },
+      }
+    )
       .then(result => {
         if (!cancelled) setImage(result);
       })
@@ -452,7 +473,7 @@ function QRCodePreview({
       ) : image ? (
         <img
           src={image}
-          alt="ELI7 personnel verification QR code"
+          alt="ELI7 verification QR code"
           className="mx-auto h-auto w-full max-w-[220px]"
         />
       ) : (
@@ -473,71 +494,86 @@ function QRCodePreview({
 export default function AdminTeamPage() {
   const adminPassword = useAdminPassword();
 
-  const [members, setMembers] = useState<Member[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [members, setMembers] =
+    useState<Member[]>([]);
 
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [loading, setLoading] =
+    useState(true);
 
-  const [query, setQuery] = useState('');
+  const [busy, setBusy] =
+    useState(false);
 
-  const [filter, setFilter] = useState<
-    'all' | Category
-  >('all');
+  const [error, setError] =
+    useState('');
 
-  const [editing, setEditing] = useState<string | null>(
-    null
-  );
+  const [notice, setNotice] =
+    useState('');
 
-  const [formOpen, setFormOpen] = useState(false);
+  const [query, setQuery] =
+    useState('');
 
-  const [form, setForm] = useState<ProfileForm>({
-    ...emptyForm,
-  });
+  const [filter, setFilter] =
+    useState<'all' | Category>('all');
 
-  const [previewId, setPreviewId] = useState<
-    string | null
-  >(null);
+  const [editing, setEditing] =
+    useState<string | null>(null);
+
+  const [formOpen, setFormOpen] =
+    useState(false);
+
+  const [form, setForm] =
+    useState<ProfileForm>({
+      ...emptyForm,
+    });
+
+  const [previewId, setPreviewId] =
+    useState<string | null>(null);
 
   const [deleteTarget, setDeleteTarget] =
     useState<Member | null>(null);
 
-  const [issueDialog, setIssueDialog] = useState<{
-    member: Member;
-    action: 'issue' | 'reissue';
-  } | null>(null);
+  const [issueDialog, setIssueDialog] =
+    useState<{
+      member: Member;
+      action: 'issue' | 'reissue';
+    } | null>(null);
 
-  const [expiry, setExpiry] = useState('');
+  const [expiry, setExpiry] =
+    useState('');
 
-  const formRef = useRef<HTMLElement>(null);
-  const issueRef = useRef<HTMLElement>(null);
+  const formRef =
+    useRef<HTMLElement>(null);
+
+  const issueRef =
+    useRef<HTMLElement>(null);
 
   // ==================================================
-  // LOAD MEMBERS
+  // FETCH TEAM MEMBERS
   // ==================================================
 
   const loadMembers = useCallback(async () => {
     setLoading(true);
 
     try {
-      const { data, error } =
+      const result =
         await listTeamMembers(adminPassword);
 
-      if (error) throw new Error(error);
+      if (result.error) {
+        throw new Error(result.error);
+      }
 
       setMembers(
-        (data ?? []) as unknown as Member[]
+        (result.data ?? []) as unknown as Member[]
       );
 
       return true;
     } catch (e) {
       setError(
-        (e as { message?: string })?.message ||
-        'Unable to load team members.'
+        getError(
+          e,
+          'Unable to fetch team members.'
+        )
       );
-
-      setMembers([]);
 
       return false;
     } finally {
@@ -550,7 +586,7 @@ export default function AdminTeamPage() {
   }, [loadMembers]);
 
   // ==================================================
-  // ADD / EDIT FORM
+  // ADD AND EDIT
   // ==================================================
 
   function openForm(member?: Member) {
@@ -606,22 +642,20 @@ export default function AdminTeamPage() {
         throw new Error(result.error);
       }
 
-      setFormOpen(false);
-
       setNotice(
         editing
           ? 'Team member updated successfully.'
           : 'Team member added successfully.'
       );
 
+      setFormOpen(false);
       setEditing(null);
       setForm({ ...emptyForm });
 
       await loadMembers();
     } catch (e) {
       setError(
-        (e as { message?: string })?.message ||
-        'Unable to save team member.'
+        getError(e, 'Unable to save team member.')
       );
     } finally {
       setBusy(false);
@@ -649,7 +683,7 @@ export default function AdminTeamPage() {
 
       if (!result.success || result.error) {
         throw new Error(
-          result.error || 'Unable to delete team member.'
+          result.error || 'Deletion failed.'
         );
       }
 
@@ -676,7 +710,7 @@ export default function AdminTeamPage() {
       setDeleteTarget(null);
 
       setNotice(
-        `${target.name} has been permanently deleted. Their barcode and QR code are no longer valid.`
+        `${target.name} has been permanently deleted. Their verification codes are now invalid.`
       );
 
       await loadMembers();
@@ -687,8 +721,10 @@ export default function AdminTeamPage() {
       });
     } catch (e) {
       setError(
-        (e as { message?: string })?.message ||
-        'Unable to delete team member.'
+        getError(
+          e,
+          'Unable to delete team member.'
+        )
       );
 
       setDeleteTarget(null);
@@ -698,7 +734,7 @@ export default function AdminTeamPage() {
   }
 
   // ==================================================
-  // MEMBERSHIP STATUS
+  // ACTIVATE / DEACTIVATE
   // ==================================================
 
   async function toggleMembership(member: Member) {
@@ -712,7 +748,7 @@ export default function AdminTeamPage() {
     const message =
       nextStatus === 'inactive'
         ? `Deactivate ${member.name}? Their ID card verification will be disabled.`
-        : `Reactivate ${member.name}? Their existing credential may become valid again if it has not expired or been revoked.`;
+        : `Reactivate ${member.name}? Their existing non-expired, non-revoked credential may become valid again.`;
 
     if (!window.confirm(message)) return;
 
@@ -732,15 +768,17 @@ export default function AdminTeamPage() {
         );
       }
 
-      const current = latest.data as unknown as Member;
+      const current =
+        latest.data as unknown as Member;
 
       if (
         current.membership_status !==
         member.membership_status
       ) {
         await loadMembers();
+
         throw new Error(
-          'Membership status has changed. Please try again.'
+          'Membership status changed. Please try again.'
         );
       }
 
@@ -757,14 +795,14 @@ export default function AdminTeamPage() {
         throw new Error(result.error);
       }
 
-      setPreviewId(null);
-
       if (editing === member.id) {
         setForm(previous => ({
           ...previous,
           membership_status: nextStatus,
         }));
       }
+
+      setPreviewId(null);
 
       setNotice(
         `${member.name} has been ${
@@ -777,8 +815,10 @@ export default function AdminTeamPage() {
       await loadMembers();
     } catch (e) {
       setError(
-        (e as { message?: string })?.message ||
-        'Unable to update membership.'
+        getError(
+          e,
+          'Unable to update membership status.'
+        )
       );
     } finally {
       setBusy(false);
@@ -786,7 +826,7 @@ export default function AdminTeamPage() {
   }
 
   // ==================================================
-  // ISSUE / MANAGE CREDENTIAL
+  // CREDENTIAL MANAGEMENT
   // ==================================================
 
   async function manage(
@@ -801,7 +841,7 @@ export default function AdminTeamPage() {
     setNotice('');
 
     try {
-      const { error } =
+      const result =
         await manageTeamMemberCredential(
           adminPassword,
           member.id,
@@ -809,22 +849,26 @@ export default function AdminTeamPage() {
           date
         );
 
-      if (error) throw new Error(error);
+      if (result.error) {
+        throw new Error(result.error);
+      }
 
       setIssueDialog(null);
       setPreviewId(null);
 
       setNotice(
         action === 'reissue'
-          ? 'New barcode and QR code issued. The previous codes are now invalid.'
+          ? 'New verification codes issued. Previous codes are now invalid.'
           : 'Credential updated successfully.'
       );
 
       await loadMembers();
     } catch (e) {
       setError(
-        (e as { message?: string })?.message ||
-        'Credential operation failed.'
+        getError(
+          e,
+          'Credential operation failed.'
+        )
       );
     } finally {
       setBusy(false);
@@ -837,8 +881,8 @@ export default function AdminTeamPage() {
   ) {
     setExpiry('');
     setIssueDialog({ member, action });
-    setNotice('');
     setError('');
+    setNotice('');
 
     window.requestAnimationFrame(() => {
       issueRef.current?.scrollIntoView({
@@ -849,7 +893,7 @@ export default function AdminTeamPage() {
   }
 
   // ==================================================
-  // EXPORT CREDENTIAL
+  // EXPORT INDIVIDUAL CODES
   // ==================================================
 
   async function exportCredential(
@@ -863,18 +907,19 @@ export default function AdminTeamPage() {
     setError('');
 
     try {
-      const { data, error } = await readTeamMember(
+      const result = await readTeamMember(
         adminPassword,
         member.id
       );
 
-      if (error || !data) {
+      if (result.error || !result.data) {
         throw new Error(
-          error || 'Member not found.'
+          result.error || 'Member not found.'
         );
       }
 
-      const latest = data as unknown as Member;
+      const latest =
+        result.data as unknown as Member;
 
       if (
         !canDownload(latest) ||
@@ -884,7 +929,7 @@ export default function AdminTeamPage() {
         await loadMembers();
 
         throw new Error(
-          'This credential is no longer valid or has changed.'
+          'This credential has changed or is no longer valid.'
         );
       }
 
@@ -895,8 +940,7 @@ export default function AdminTeamPage() {
       );
     } catch (e) {
       setError(
-        (e as { message?: string })?.message ||
-        'Download failed.'
+        getError(e, 'Download failed.')
       );
     } finally {
       setBusy(false);
@@ -904,26 +948,28 @@ export default function AdminTeamPage() {
   }
 
   // ==================================================
-  // FILTERS
+  // SEARCH AND STATISTICS
   // ==================================================
 
   const search = query.trim().toLowerCase();
 
   const filteredMembers = members.filter(member => {
-    const categoryMatches =
+    const matchesCategory =
       filter === 'all' ||
       member.category === filter;
 
-    const searchMatches = [
+    const matchesSearch = [
       member.name,
       member.role,
       member.area,
       member.member_id,
     ].some(value =>
-      (value || '').toLowerCase().includes(search)
+      (value || '')
+        .toLowerCase()
+        .includes(search)
     );
 
-    return categoryMatches && searchMatches;
+    return matchesCategory && matchesSearch;
   });
 
   const stats = [
@@ -954,7 +1000,7 @@ export default function AdminTeamPage() {
   ];
 
   // ==================================================
-  // PAGE
+  // PAGE INTERFACE
   // ==================================================
 
   return (
@@ -1008,11 +1054,13 @@ export default function AdminTeamPage() {
               className="shrink-0"
             />
 
-            <span className="flex-1">{error}</span>
+            <span className="flex-1">
+              {error}
+            </span>
 
             <button
-              onClick={() => setError('')}
               aria-label="Dismiss error"
+              onClick={() => setError('')}
             >
               <X size={18} />
             </button>
@@ -1029,11 +1077,13 @@ export default function AdminTeamPage() {
               className="shrink-0"
             />
 
-            <span className="flex-1">{notice}</span>
+            <span className="flex-1">
+              {notice}
+            </span>
 
             <button
-              onClick={() => setNotice('')}
               aria-label="Dismiss message"
+              onClick={() => setNotice('')}
             >
               <X size={18} />
             </button>
@@ -1068,7 +1118,7 @@ export default function AdminTeamPage() {
           })}
         </div>
 
-        {/* ADD / EDIT MEMBER */}
+        {/* ADD / EDIT FORM */}
 
         {formOpen && (
           <section
@@ -1084,9 +1134,9 @@ export default function AdminTeamPage() {
 
               <button
                 type="button"
-                aria-label="Close form"
                 className={button}
                 disabled={busy}
+                aria-label="Close form"
                 onClick={() => setFormOpen(false)}
               >
                 <X size={18} />
@@ -1161,7 +1211,7 @@ export default function AdminTeamPage() {
                 </label>
 
                 <label className="space-y-1 text-sm font-bold">
-                  Profile Photograph URL
+                  Photograph URL
                   <input
                     type="url"
                     className={control}
@@ -1265,6 +1315,7 @@ export default function AdminTeamPage() {
 
               <label className="block space-y-1 text-sm font-bold">
                 Biography
+
                 <textarea
                   rows={5}
                   className={control}
@@ -1295,7 +1346,9 @@ export default function AdminTeamPage() {
                   type="button"
                   disabled={busy}
                   className={button}
-                  onClick={() => setFormOpen(false)}
+                  onClick={() =>
+                    setFormOpen(false)
+                  }
                 >
                   Cancel
                 </button>
@@ -1324,8 +1377,10 @@ export default function AdminTeamPage() {
               <button
                 className={button}
                 disabled={busy}
-                aria-label="Close credential form"
-                onClick={() => setIssueDialog(null)}
+                aria-label="Close issue form"
+                onClick={() =>
+                  setIssueDialog(null)
+                }
               >
                 <X size={18} />
               </button>
@@ -1334,7 +1389,7 @@ export default function AdminTeamPage() {
             <p className="mt-3 text-sm">
               {issueDialog.action === 'reissue'
                 ? 'The previous barcode and QR code will become invalid.'
-                : 'Generate the official barcode and QR code for this member.'}
+                : 'Generate official identification codes for this member.'}
             </p>
 
             <form
@@ -1399,7 +1454,9 @@ export default function AdminTeamPage() {
                   className="min-w-0 flex-1 py-2.5 text-sm font-normal normal-case outline-none"
                   placeholder="Name, designation or ID"
                   value={query}
-                  onChange={e => setQuery(e.target.value)}
+                  onChange={e =>
+                    setQuery(e.target.value)
+                  }
                 />
               </div>
             </label>
@@ -1440,7 +1497,9 @@ export default function AdminTeamPage() {
             >
               <RefreshCw
                 size={16}
-                className={loading ? 'animate-spin' : ''}
+                className={
+                  loading ? 'animate-spin' : ''
+                }
               />
 
               Refresh
@@ -1458,13 +1517,13 @@ export default function AdminTeamPage() {
             </Link>
           </div>
 
-          {/* LOADING */}
+          {/* LOADING STATE */}
 
           {loading && (
             <div className="flex items-center justify-center gap-3 py-12">
               <Loader2
-                className="animate-spin text-[#008066]"
                 size={24}
+                className="animate-spin text-[#008066]"
               />
 
               Loading personnel...
@@ -1473,28 +1532,29 @@ export default function AdminTeamPage() {
 
           {/* EMPTY STATE */}
 
-          {!loading && filteredMembers.length === 0 && (
-            <div className={`${box} p-10 text-center`}>
-              <Users
-                size={40}
-                className="mx-auto mb-4 text-[#008066]"
-              />
+          {!loading &&
+            filteredMembers.length === 0 && (
+              <div className={`${box} p-10 text-center`}>
+                <Users
+                  size={40}
+                  className="mx-auto mb-4 text-[#008066]"
+                />
 
-              <h3 className="text-xl font-bold">
-                No Team Members Found
-              </h3>
+                <h3 className="text-xl font-bold">
+                  No Team Members Found
+                </h3>
 
-              <button
-                className={`${primary} mt-4`}
-                onClick={() => openForm()}
-                disabled={busy}
-              >
-                <Plus size={16} />
+                <button
+                  className={`${primary} mt-4`}
+                  disabled={busy}
+                  onClick={() => openForm()}
+                >
+                  <Plus size={16} />
 
-                Add Team Member
-              </button>
-            </div>
-          )}
+                  Add Team Member
+                </button>
+              </div>
+            )}
 
           {/* MEMBER RECORDS */}
 
@@ -1583,13 +1643,15 @@ export default function AdminTeamPage() {
                 </div>
               </div>
 
-              {/* MEMBER MANAGEMENT */}
+              {/* PROFILE MANAGEMENT */}
 
               <div className="flex flex-wrap gap-2 border-t border-[#293241]/20 pt-4">
                 <button
                   className={button}
                   disabled={busy}
-                  onClick={() => openForm(member)}
+                  onClick={() =>
+                    openForm(member)
+                  }
                 >
                   <Edit3 size={15} />
 
@@ -1609,8 +1671,8 @@ export default function AdminTeamPage() {
                 </button>
 
                 <button
-                  className={`${button} border-[#C62828] bg-red-50 text-[#C62828] hover:bg-red-100`}
                   disabled={busy}
+                  className={`${button} border-[#C62828] bg-red-50 text-[#C62828] hover:bg-red-100`}
                   onClick={() => {
                     setError('');
                     setNotice('');
@@ -1626,7 +1688,6 @@ export default function AdminTeamPage() {
               {/* CREDENTIAL MANAGEMENT */}
 
               <div className="flex flex-wrap gap-2">
-
                 {member.credential_status === 'unissued'
                   ? (
                     <button
@@ -1673,10 +1734,13 @@ export default function AdminTeamPage() {
                           onClick={() => {
                             if (
                               window.confirm(
-                                'Suspend this ID card credential?'
+                                'Suspend this ID card?'
                               )
                             ) {
-                              void manage(member, 'suspend');
+                              void manage(
+                                member,
+                                'suspend'
+                              );
                             }
                           }}
                         >
@@ -1716,10 +1780,13 @@ export default function AdminTeamPage() {
                           onClick={() => {
                             if (
                               window.confirm(
-                                'Permanently revoke this ID card credential?'
+                                'Permanently revoke this ID card?'
                               )
                             ) {
-                              void manage(member, 'revoke');
+                              void manage(
+                                member,
+                                'revoke'
+                              );
                             }
                           }}
                         >
@@ -1745,12 +1812,12 @@ export default function AdminTeamPage() {
                   )}
               </div>
 
-              {/* DOWNLOADS */}
+              {/* INDIVIDUAL DOWNLOADS */}
 
               {canDownload(member) && (
                 <div className="grid gap-3 border-t border-[#293241]/20 pt-4 sm:grid-cols-2">
 
-                  {/* BARCODE DOWNLOADS */}
+                  {/* BARCODE */}
 
                   <div className="border-2 border-[#0A0A0A] bg-[#F4F1EA] p-3">
                     <div className="mb-3 flex items-center gap-2 font-bold">
@@ -1794,7 +1861,7 @@ export default function AdminTeamPage() {
                     </div>
                   </div>
 
-                  {/* QR DOWNLOADS */}
+                  {/* QR CODE */}
 
                   <div className="border-2 border-[#0A0A0A] bg-[#F4F1EA] p-3">
                     <div className="mb-3 flex items-center gap-2 font-bold">
@@ -1840,7 +1907,25 @@ export default function AdminTeamPage() {
                 </div>
               )}
 
-              {/* CODE PREVIEWS */}
+              {/* =====================================
+                  AUTOMATIC ID CARD DESIGNER
+              ===================================== */}
+
+              {canDownload(member) && (
+                <div className="border-t-2 border-[#293241]/20 pt-4">
+                  <IDCardDesigner
+                    key={
+                      member.id +
+                      '-' +
+                      member.credential_code
+                    }
+                    member={member}
+                    adminPassword={adminPassword}
+                  />
+                </div>
+              )}
+
+              {/* INDIVIDUAL CODE PREVIEWS */}
 
               {previewId === member.id &&
                 canDownload(member) &&
@@ -1873,12 +1958,12 @@ export default function AdminTeamPage() {
         </section>
       </div>
 
-      {/* ==================================================
-          DELETE CONFIRMATION MODAL
-      ================================================== */}
+      {/* =============================================
+          DELETE CONFIRMATION
+      ============================================= */}
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
           <div
             role="alertdialog"
             aria-modal="true"
@@ -1911,7 +1996,7 @@ export default function AdminTeamPage() {
 
             <div
               id="delete-description"
-              className="my-5 border-2 border-[#C62828]/30 bg-red-50 p-4 text-sm text-red-800"
+              className="my-5 border-2 border-red-700/30 bg-red-50 p-4 text-sm text-red-800"
             >
               <p className="mb-2 font-bold">
                 This action cannot be undone.
@@ -1919,33 +2004,41 @@ export default function AdminTeamPage() {
 
               <ul className="list-disc space-y-2 pl-5">
                 <li>
-                  The personnel record will be permanently deleted.
+                  The member will be permanently deleted.
                 </li>
 
                 <li>
-                  Their profile will disappear from the public website.
+                  Their profile will disappear from
+                  the public website.
                 </li>
 
                 <li>
-                  Their barcode and QR code will become invalid.
+                  Their barcode, QR code and printed
+                  ID card will become invalid.
                 </li>
               </ul>
             </div>
 
             <div className="flex flex-wrap justify-end gap-3">
               <button
+                type="button"
                 className={button}
                 autoFocus
                 disabled={busy}
-                onClick={() => setDeleteTarget(null)}
+                onClick={() =>
+                  setDeleteTarget(null)
+                }
               >
                 Cancel
               </button>
 
               <button
+                type="button"
                 className={danger}
                 disabled={busy}
-                onClick={() => void handleDelete()}
+                onClick={() =>
+                  void handleDelete()
+                }
               >
                 {busy ? (
                   <Loader2
