@@ -28,6 +28,7 @@ import {
   BookOpen,
   Shirt,
   Globe2,
+  Handshake,
 } from 'lucide-react';
 
 const navigation = [
@@ -97,10 +98,20 @@ const navigation = [
     icon: Mail,
   },
   {
+    name: 'Partnerships',
+    href: '/admin/partnerships',
+    icon: Handshake,
+  },
+  {
     name: 'Footer Messages',
     href: '/admin/footer-messages',
     icon: MailOpen,
   },
+{
+  name: 'Team Members',
+  href: '/admin/team',
+  icon: Users,
+},
   {
     name: 'Volunteers',
     href: '/admin/volunteers',
