@@ -19,6 +19,7 @@ import {
   LogOut,
   RefreshCw,
   Truck,
+  Star,
 } from 'lucide-react';
 
 import ShippingManager from '@/components/store/ShippingManager';
@@ -30,6 +31,10 @@ import MerchandiseManager, {
   type ScanLog,
 } from '@/components/store/MerchandiseManager';
 
+// ==================================================
+// TYPES AND CONSTANTS
+// ==================================================
+
 type Tab =
   | 'products'
   | 'orders'
@@ -38,7 +43,12 @@ type Tab =
   | 'qr';
 
 const SIZE_OPTIONS = [
-  'S', 'M', 'L', 'XL', 'XXL', 'One Size',
+  'S',
+  'M',
+  'L',
+  'XL',
+  'XXL',
+  'One Size',
 ];
 
 const COLOR_OPTIONS = [
@@ -58,7 +68,41 @@ const EMPTY_FORM = {
   imageUrl: '',
 };
 
+// ==================================================
+// VALIDATE IMAGE URL
+// ==================================================
+
+function validateImageUrl(
+  value?: string | null
+): string | null {
+  if (!value?.trim()) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value.trim());
+
+    if (!['https:', 'http:'].includes(url.protocol)) {
+      return null;
+    }
+
+    return url.toString();
+
+  } catch {
+    return null;
+  }
+}
+
+// ==================================================
+// STORE ADMINISTRATION PAGE
+// ==================================================
+
 export default function UnifiedStoreAdminPage() {
+
+  // --------------------------------------------------
+  // ADMINISTRATION STATE
+  // --------------------------------------------------
+
   const [activeTab, setActiveTab] =
     useState<Tab>('products');
 
@@ -109,7 +153,11 @@ export default function UnifiedStoreAdminPage() {
 
   const [selectedSizes, setSelectedSizes] =
     useState<string[]>([
-      'S', 'M', 'L', 'XL', 'XXL',
+      'S',
+      'M',
+      'L',
+      'XL',
+      'XXL',
     ]);
 
   const [selectedColors, setSelectedColors] =
@@ -117,6 +165,24 @@ export default function UnifiedStoreAdminPage() {
 
   const [colorImages, setColorImages] =
     useState<Record<string, string>>({});
+
+  // --------------------------------------------------
+  // INDEPENDENT MAIN PRODUCT IMAGE
+  // --------------------------------------------------
+
+  const [coverColor, setCoverColor] =
+    useState('');
+
+  const mainImageUrl = coverColor
+    ? colorImages[coverColor] || ''
+    : form.imageUrl;
+
+  const automaticCover =
+    colorImages[selectedColors[0]] || '';
+
+  const mainImagePreview = validateImageUrl(
+    mainImageUrl.trim() || automaticCover
+  );
 
   const inputClass =
     'w-full border-2 border-black p-3 text-sm bg-[#F4F1EA] text-[#293241] outline-none focus:border-[#008066]';
@@ -171,9 +237,13 @@ export default function UnifiedStoreAdminPage() {
       }
 
       setProducts(result.products || []);
+
       setOrders(result.orders || []);
+
       setReleases(result.releases || []);
+
       setItems(result.items || []);
+
       setScans(result.scans || []);
 
     } finally {
@@ -228,12 +298,12 @@ export default function UnifiedStoreAdminPage() {
     if (signingIn) return;
 
     setSigningIn(true);
+
     setErrorMsg('');
 
     try {
       const response = await fetch(
         '/api/store/admin/session',
-
         {
           method: 'POST',
 
@@ -257,6 +327,7 @@ export default function UnifiedStoreAdminPage() {
       }
 
       setSecret('');
+
       setAuthenticated(true);
 
       await fetchData();
@@ -281,7 +352,6 @@ export default function UnifiedStoreAdminPage() {
     try {
       const response = await fetch(
         '/api/store/admin/session',
-
         {
           method: 'DELETE',
         }
@@ -298,7 +368,9 @@ export default function UnifiedStoreAdminPage() {
       clearPrivateData();
 
       setSecret('');
+
       setSuccessMsg('');
+
       setErrorMsg('');
 
       cancelEdit();
@@ -320,11 +392,11 @@ export default function UnifiedStoreAdminPage() {
     body: Record<string, unknown>
   ) {
     setErrorMsg('');
+
     setSuccessMsg('');
 
     const response = await fetch(
       '/api/store/admin',
-
       {
         method: 'POST',
 
@@ -413,6 +485,15 @@ export default function UnifiedStoreAdminPage() {
         return updated;
       });
 
+      // Clear the cover selection if its colour
+      // is removed from the product.
+
+      if (coverColor === value) {
+        setCoverColor('');
+
+        updateField('imageUrl', '');
+      }
+
     } else {
       setSelectedColors((previous) => [
         ...previous,
@@ -430,7 +511,7 @@ export default function UnifiedStoreAdminPage() {
   }
 
   // --------------------------------------------------
-  // SET INDIVIDUAL COLOUR IMAGE
+  // UPDATE INDIVIDUAL COLOUR IMAGE
   // --------------------------------------------------
 
   function updateColorImage(
@@ -447,6 +528,50 @@ export default function UnifiedStoreAdminPage() {
   }
 
   // --------------------------------------------------
+  // SELECT COLOUR IMAGE AS MAIN PRODUCT IMAGE
+  // --------------------------------------------------
+
+  function selectMainImage(color: string) {
+    if (!validateImageUrl(colorImages[color])) {
+      setErrorMsg(
+        `Please enter a valid image URL for ${color} first.`
+      );
+
+      return;
+    }
+
+    setCoverColor(color);
+
+    updateField('imageUrl', '');
+
+    setErrorMsg('');
+  }
+
+  // --------------------------------------------------
+  // SET CUSTOM MAIN PRODUCT IMAGE
+  // --------------------------------------------------
+
+  function updateMainImage(url: string) {
+    setCoverColor('');
+
+    updateField('imageUrl', url);
+
+    setErrorMsg('');
+  }
+
+  // --------------------------------------------------
+  // CLEAR MAIN PRODUCT IMAGE SELECTION
+  // --------------------------------------------------
+
+  function clearMainImage() {
+    setCoverColor('');
+
+    updateField('imageUrl', '');
+
+    setErrorMsg('');
+  }
+
+  // --------------------------------------------------
   // RESET PRODUCT FORM
   // --------------------------------------------------
 
@@ -456,12 +581,18 @@ export default function UnifiedStoreAdminPage() {
     setForm(EMPTY_FORM);
 
     setSelectedSizes([
-      'S', 'M', 'L', 'XL', 'XXL',
+      'S',
+      'M',
+      'L',
+      'XL',
+      'XXL',
     ]);
 
     setSelectedColors([]);
 
     setColorImages({});
+
+    setCoverColor('');
 
     setErrorMsg('');
   }
@@ -501,7 +632,25 @@ export default function UnifiedStoreAdminPage() {
       product.color_images || {}
     );
 
+    // Restore the previously selected cover.
+
+    const existingCover = validateImageUrl(
+      product.image_url
+    );
+
+    const matchingColor = existingCover
+      ? (product.colors || []).find(
+          (color) =>
+            validateImageUrl(
+              product.color_images?.[color]
+            ) === existingCover
+        )
+      : undefined;
+
+    setCoverColor(matchingColor || '');
+
     setSuccessMsg('');
+
     setErrorMsg('');
 
     window.scrollTo({
@@ -522,17 +671,19 @@ export default function UnifiedStoreAdminPage() {
     if (submitting) return;
 
     setSuccessMsg('');
+
     setErrorMsg('');
 
     const price = Number(form.price);
 
     if (
       !form.title.trim() ||
+      !form.category.trim() ||
       !Number.isFinite(price) ||
       price <= 0
     ) {
       setErrorMsg(
-        'Please enter a valid product title and price.'
+        'Please enter a valid product title, category and price.'
       );
 
       return;
@@ -554,32 +705,50 @@ export default function UnifiedStoreAdminPage() {
       return;
     }
 
+    // Validate every colour image.
+
     const savedImages: Record<string, string> = {};
 
     for (const color of selectedColors) {
-      try {
-        const url = new URL(
-          colorImages[color]?.trim()
-        );
+      const image = validateImageUrl(
+        colorImages[color]
+      );
 
-        if (
-          !['https:', 'http:'].includes(
-            url.protocol
-          )
-        ) {
-          throw new Error('Invalid URL');
-        }
-
-        savedImages[color] =
-          url.toString();
-
-      } catch {
+      if (!image) {
         setErrorMsg(
           `Please enter a valid image URL for ${color}.`
         );
 
         return;
       }
+
+      savedImages[color] = image;
+    }
+
+    // ----------------------------------------------
+    // MAIN PRODUCT IMAGE
+    // ----------------------------------------------
+
+    let selectedMainImage =
+      savedImages[selectedColors[0]];
+
+    // The selected main image takes priority
+    // over the first available colour.
+
+    if (mainImageUrl.trim()) {
+      const image = validateImageUrl(
+        mainImageUrl
+      );
+
+      if (!image) {
+        setErrorMsg(
+          'Please provide a valid main product image URL.'
+        );
+
+        return;
+      }
+
+      selectedMainImage = image;
     }
 
     setSubmitting(true);
@@ -600,9 +769,7 @@ export default function UnifiedStoreAdminPage() {
           description:
             form.description.trim(),
 
-          image_url:
-            savedImages[selectedColors[0]] ||
-            form.imageUrl.trim(),
+          image_url: selectedMainImage,
 
           sizes: selectedSizes,
 
@@ -742,6 +909,7 @@ export default function UnifiedStoreAdminPage() {
             onSubmit={signIn}
             className="space-y-4"
           >
+
             <input
               type="password"
               required
@@ -749,7 +917,6 @@ export default function UnifiedStoreAdminPage() {
               placeholder="Administrator access code"
               className={inputClass}
               value={secret}
-
               onChange={(e) =>
                 setSecret(e.target.value)
               }
@@ -842,6 +1009,10 @@ export default function UnifiedStoreAdminPage() {
     },
   ];
 
+  // ==================================================
+  // ADMIN DASHBOARD
+  // ==================================================
+
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
 
@@ -872,15 +1043,12 @@ export default function UnifiedStoreAdminPage() {
           <button
             type="button"
             disabled={loading}
-
             onClick={() =>
               fetchData().catch((error) =>
                 setErrorMsg(error.message)
               )
             }
-
             className="border-2 border-black bg-white p-3"
-
             title="Refresh Dashboard"
           >
             <RefreshCw
@@ -895,12 +1063,12 @@ export default function UnifiedStoreAdminPage() {
           <button
             type="button"
             onClick={signOut}
-
             className="flex items-center gap-2 border-2 border-black bg-white px-3 py-2 text-xs font-bold"
           >
             <LogOut className="w-4 h-4" />
 
             Lock Store
+
           </button>
 
         </div>
@@ -917,11 +1085,9 @@ export default function UnifiedStoreAdminPage() {
             <button
               key={tab.id}
               type="button"
-
               onClick={() =>
                 setActiveTab(tab.id)
               }
-
               className="text-left border-2 border-black bg-[#F4F1EA] p-4 shadow-[3px_3px_0px_#000000]"
             >
 
@@ -952,11 +1118,9 @@ export default function UnifiedStoreAdminPage() {
             <button
               key={tab.id}
               type="button"
-
               onClick={() =>
                 setActiveTab(tab.id)
               }
-
               className={`flex shrink-0 items-center gap-2 px-5 py-4 font-bold text-sm border-r-2 border-black ${
                 activeTab === tab.id
                   ? 'bg-[#293241] text-white'
@@ -990,6 +1154,7 @@ export default function UnifiedStoreAdminPage() {
           <button
             type="button"
             onClick={() => setSuccessMsg('')}
+            aria-label="Dismiss notification"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1009,6 +1174,7 @@ export default function UnifiedStoreAdminPage() {
           <button
             type="button"
             onClick={() => setErrorMsg('')}
+            aria-label="Dismiss error"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1066,59 +1232,51 @@ export default function UnifiedStoreAdminPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
+                {/* PRODUCT TITLE */}
+
                 <div>
+
                   <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
-
                     Product Title *
-
                   </label>
 
                   <input
                     type="text"
                     value={form.title}
-
                     onChange={(e) =>
                       updateField(
                         'title',
                         e.target.value
                       )
                     }
-
-                    placeholder="e.g. Mission Impact T-Shirt"
-
+                    placeholder="e.g. Make Love Contagious Hoodie"
                     className={inputClass}
-
                     required
                   />
+
                 </div>
 
                 {/* DYNAMIC PRODUCT CATEGORY */}
 
                 <div>
+
                   <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
-
                     Category *
-
                   </label>
 
                   <input
                     type="text"
                     list="store-categories"
                     value={form.category}
-
                     onChange={(e) =>
                       updateField(
                         'category',
                         e.target.value
                       )
                     }
-
                     placeholder="Select or enter a new category"
-
                     className={inputClass}
-
                     maxLength={80}
-
                     required
                   />
 
@@ -1148,20 +1306,18 @@ export default function UnifiedStoreAdminPage() {
                   </datalist>
 
                   <p className="text-[11px] text-gray-500 mt-1">
-
                     Select an existing category
                     or type a new one.
-
                   </p>
+
                 </div>
 
                 {/* PRODUCT PRICE */}
 
                 <div>
+
                   <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
-
                     Price (₦) *
-
                   </label>
 
                   <input
@@ -1169,53 +1325,141 @@ export default function UnifiedStoreAdminPage() {
                     min="1"
                     step="0.01"
                     value={form.price}
-
                     onChange={(e) =>
                       updateField(
                         'price',
                         e.target.value
                       )
                     }
-
                     placeholder="15000"
-
                     className={inputClass}
-
                     required
                   />
+
                 </div>
 
-                {/* DEFAULT PRODUCT IMAGE */}
+                {/* MAIN PRODUCT IMAGE URL */}
 
                 <div>
-                  <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
 
-                    Default Image URL (Fallback)
-
+                  <label
+                    htmlFor="main-product-image"
+                    className="block text-xs font-bold uppercase mb-2 text-[#293241]"
+                  >
+                    Main Product Image URL
                   </label>
 
                   <input
+                    id="main-product-image"
                     type="url"
-                    value={form.imageUrl}
-
+                    value={mainImageUrl}
                     onChange={(e) =>
-                      updateField(
-                        'imageUrl',
+                      updateMainImage(
                         e.target.value
                       )
                     }
-
                     placeholder="https://..."
-
                     className={inputClass}
                   />
 
                   <p className="text-[11px] text-gray-500 mt-1">
-
-                    The first selected colour image automatically
-                    becomes the main product image.
-
+                    Enter the image you want customers to see
+                    in the shop, or select a colour image below.
                   </p>
+
+                </div>
+
+              </div>
+
+              {/* MAIN PRODUCT IMAGE PREVIEW */}
+
+              <div className="border-2 border-black bg-white p-4">
+
+                <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+
+                  <h3 className="font-bold text-sm text-[#293241] flex items-center gap-2">
+
+                    <Star className="w-4 h-4 text-[#008066]" />
+
+                    Main Product Image
+
+                  </h3>
+
+                  {mainImageUrl.trim() && (
+                    <button
+                      type="button"
+                      onClick={clearMainImage}
+                      className="text-xs font-bold border border-black bg-[#F4F1EA] px-3 py-2"
+                    >
+                      Clear Selection
+                    </button>
+                  )}
+
+                </div>
+
+                <div className="flex items-center gap-4">
+
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 border-2 border-black bg-[#F4F1EA] overflow-hidden">
+
+                    {mainImagePreview ? (
+                      <img
+                        key={mainImagePreview}
+                        src={mainImagePreview}
+                        alt="Main product image preview"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display =
+                            'none';
+                        }}
+                        onLoad={(e) => {
+                          e.currentTarget.style.display =
+                            'block';
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+
+                        <ImageIcon className="w-8 h-8 text-[#293241]/40" />
+
+                      </div>
+                    )}
+
+                  </div>
+
+                  <div className="min-w-0">
+
+                    <p className="text-sm font-extrabold text-[#293241]">
+
+                      {coverColor
+                        ? `${coverColor} — Main Image`
+                        : form.imageUrl.trim()
+                          ? 'Custom Main Image'
+                          : mainImagePreview
+                            ? 'Automatic Cover'
+                            : 'No Main Image Selected'}
+
+                    </p>
+
+                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+
+                      {mainImageUrl.trim()
+                        ? 'This image will appear on the product card in the store, regardless of the order of your available colours.'
+                        : 'Choose any colour image as your main image below. If no image is selected, the first colour image will be used.'}
+
+                    </p>
+
+                    {mainImageUrl.trim() && mainImagePreview && (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#008066] mt-2">
+
+                        <CheckCircle className="w-3.5 h-3.5" />
+
+                        Main image selected
+
+                      </span>
+                    )}
+
+                  </div>
+
                 </div>
 
               </div>
@@ -1225,16 +1469,12 @@ export default function UnifiedStoreAdminPage() {
               <div className="border-2 border-black bg-white p-4">
 
                 <h3 className="font-bold text-sm text-[#293241] mb-2">
-
                   Available Sizes *
-
                 </h3>
 
                 <p className="text-xs text-gray-500 mb-4">
-
                   Select every size available for this product.
                   For face caps, select One Size.
-
                 </p>
 
                 <div className="flex flex-wrap gap-2">
@@ -1247,11 +1487,10 @@ export default function UnifiedStoreAdminPage() {
                       <button
                         key={size}
                         type="button"
-
+                        aria-pressed={selected}
                         onClick={() =>
                           toggleSize(size)
                         }
-
                         className={`px-5 py-3 border-2 border-black text-sm font-bold ${
                           selected
                             ? 'bg-[#008066] text-white'
@@ -1270,9 +1509,7 @@ export default function UnifiedStoreAdminPage() {
                 </div>
 
                 <p className="text-xs text-[#008066] font-semibold mt-3">
-
                   {selectedSizes.length} size(s) selected
-
                 </p>
 
               </div>
@@ -1282,17 +1519,13 @@ export default function UnifiedStoreAdminPage() {
               <div className="border-2 border-black bg-white p-4">
 
                 <h3 className="font-bold text-sm text-[#293241] mb-2">
-
                   Available Colours *
-
                 </h3>
 
                 <p className="text-xs text-gray-500 mb-4">
-
                   Select the available colours.
                   A separate image URL field will
                   appear for each colour.
-
                 </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
@@ -1307,11 +1540,10 @@ export default function UnifiedStoreAdminPage() {
                       <button
                         key={color.name}
                         type="button"
-
+                        aria-pressed={selected}
                         onClick={() =>
                           toggleColor(color.name)
                         }
-
                         className={`border-2 p-3 flex flex-col items-center gap-2 ${
                           selected
                             ? 'border-[#008066] bg-[#F4F1EA] shadow-[2px_2px_0px_#008066]'
@@ -1321,16 +1553,13 @@ export default function UnifiedStoreAdminPage() {
 
                         <span
                           className="w-9 h-9 rounded-full border-2 border-black"
-
                           style={{
                             backgroundColor: color.hex,
                           }}
                         />
 
                         <span className="text-xs font-bold text-[#293241]">
-
                           {color.name}
-
                         </span>
 
                         {selected && (
@@ -1348,9 +1577,7 @@ export default function UnifiedStoreAdminPage() {
                 </div>
 
                 <p className="text-xs text-[#008066] font-semibold mt-3">
-
                   {selectedColors.length} colour(s) selected
-
                 </p>
 
               </div>
@@ -1371,9 +1598,9 @@ export default function UnifiedStoreAdminPage() {
                     </h3>
 
                     <p className="text-xs text-gray-500 mt-1">
-
-                      Enter the image link for each colour separately.
-
+                      Enter the image for each colour and select
+                      which one should appear as the main
+                      product image in the store.
                     </p>
 
                   </div>
@@ -1385,99 +1612,138 @@ export default function UnifiedStoreAdminPage() {
                           item.name === color
                       );
 
+                    const image = validateImageUrl(
+                      colorImages[color]
+                    );
+
+                    const currentCover =
+                      validateImageUrl(mainImageUrl);
+
+                    const isMainImage =
+                      coverColor === color ||
+                      (
+                        !coverColor &&
+                        Boolean(currentCover) &&
+                        currentCover === image
+                      );
+
                     return (
                       <div
                         key={color}
-                        className="border-2 border-black/20 p-3 space-y-3"
+                        className={`border-2 p-3 space-y-3 ${
+                          isMainImage
+                            ? 'border-[#008066] bg-[#F4F1EA]'
+                            : 'border-black/20'
+                        }`}
                       >
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
 
-                          <span
-                            className="w-8 h-8 rounded-full border-2 border-black"
+                          <div className="flex items-center gap-2">
 
-                            style={{
-                              backgroundColor:
-                                option?.hex || '#ffffff',
-                            }}
-                          />
+                            <span
+                              className="w-8 h-8 rounded-full border-2 border-black"
+                              style={{
+                                backgroundColor:
+                                  option?.hex || '#ffffff',
+                              }}
+                            />
 
-                          <div>
+                            <div>
 
-                            <p className="text-sm font-bold text-[#293241]">
+                              <p className="text-sm font-bold text-[#293241]">
+                                {color} Product Image
+                              </p>
 
-                              {color} Product Image
+                              <p className="text-[10px] text-gray-500">
+                                Image URL for the {color} version
+                              </p>
 
-                            </p>
-
-                            <p className="text-[10px] text-gray-500">
-
-                              Image URL for the {color} version
-
-                            </p>
+                            </div>
 
                           </div>
+
+                          {isMainImage && (
+                            <span className="inline-flex items-center gap-1 bg-[#008066] text-white border border-black px-2 py-1 text-[10px] font-bold uppercase">
+
+                              <Star className="w-3 h-3 fill-current" />
+
+                              Main Image
+
+                            </span>
+                          )}
 
                         </div>
 
                         <input
                           type="url"
-
-                          value={
-                            colorImages[color] || ''
-                          }
-
+                          value={colorImages[color] || ''}
                           onChange={(e) =>
                             updateColorImage(
                               color,
                               e.target.value
                             )
                           }
-
                           placeholder={`Paste ${color} product image URL here`}
-
                           className={inputClass}
-
                           required
                         />
 
                         {colorImages[color]?.trim() && (
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-3">
 
                             <img
                               src={colorImages[color]}
-
                               alt={`${color} product preview`}
-
                               className="w-20 h-20 object-cover border-2 border-black bg-gray-100"
-
                               onError={(e) => {
                                 e.currentTarget.style.display =
                                   'none';
                               }}
-
                               onLoad={(e) => {
                                 e.currentTarget.style.display =
                                   'block';
                               }}
                             />
 
-                            <div className="text-xs">
+                            <div className="flex-1 min-w-[140px] text-xs">
 
                               <p className="font-bold text-[#008066]">
-
                                 Image URL entered
-
                               </p>
 
-                              <p className="text-gray-500">
-
+                              <p className="text-gray-500 mt-1">
                                 This image will appear when a
                                 customer selects {color}.
-
                               </p>
 
                             </div>
+
+                            <button
+                              type="button"
+                              aria-pressed={isMainImage}
+                              disabled={!image}
+                              onClick={() =>
+                                selectMainImage(color)
+                              }
+                              className={`inline-flex items-center justify-center gap-2 border-2 border-black px-3 py-2 text-xs font-bold transition-colors disabled:opacity-40 ${
+                                isMainImage
+                                  ? 'bg-[#008066] text-white'
+                                  : 'bg-white text-[#293241] hover:bg-[#F4F1EA]'
+                              }`}
+                            >
+
+                              {isMainImage ? (
+                                <CheckCircle className="w-4 h-4" />
+                              ) : (
+                                <Star className="w-4 h-4" />
+                              )}
+
+                              {isMainImage
+                                ? 'Main Image Selected'
+                                : 'Use as Main Image'}
+
+                            </button>
 
                           </div>
                         )}
@@ -1494,25 +1760,19 @@ export default function UnifiedStoreAdminPage() {
               <div>
 
                 <label className="block text-xs font-bold uppercase mb-2 text-[#293241]">
-
                   Description
-
                 </label>
 
                 <textarea
                   value={form.description}
-
                   onChange={(e) =>
                     updateField(
                       'description',
                       e.target.value
                     )
                   }
-
                   rows={4}
-
                   placeholder="Brief description about the item..."
-
                   className={`${inputClass} resize-none`}
                 />
 
@@ -1525,7 +1785,6 @@ export default function UnifiedStoreAdminPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-
                   className="bg-[#008066] text-white font-bold px-6 py-3 border-2 border-black shadow-[3px_3px_0px_#000000] hover:bg-[#293241] disabled:opacity-50 flex items-center gap-2"
                 >
 
@@ -1537,7 +1796,6 @@ export default function UnifiedStoreAdminPage() {
                       Saving...
 
                     </>
-
                   ) : (
                     <>
 
@@ -1555,20 +1813,17 @@ export default function UnifiedStoreAdminPage() {
                 {editingId && (
                   <button
                     type="button"
-
                     onClick={cancelEdit}
-
                     className="bg-white text-[#293241] font-bold px-6 py-3 border-2 border-black"
                   >
-
                     Cancel
-
                   </button>
                 )}
 
               </div>
 
             </form>
+
           </div>
 
           {/* ======================================== */}
@@ -1588,17 +1843,13 @@ export default function UnifiedStoreAdminPage() {
             {loading ? (
 
               <p className="text-sm text-gray-500 py-4">
-
                 Loading inventory...
-
               </p>
 
             ) : products.length === 0 ? (
 
               <p className="text-sm text-gray-500 py-4">
-
                 No products listed yet.
-
               </p>
 
             ) : (
@@ -1643,7 +1894,6 @@ export default function UnifiedStoreAdminPage() {
                     {products.map((product) => (
                       <tr
                         key={product.id}
-
                         className="border-b border-black/20 hover:bg-white/60"
                       >
 
@@ -1654,17 +1904,19 @@ export default function UnifiedStoreAdminPage() {
                           <div className="flex items-center gap-3">
 
                             <img
-                              src={product.image_url}
-
+                              src={
+                                product.image_url ||
+                                product.color_images?.[
+                                  product.colors?.[0] || ''
+                                ] ||
+                                '/logo.png'
+                              }
                               alt={product.title}
-
                               className="w-12 h-12 object-cover border border-black"
                             />
 
                             <span className="font-bold text-sm text-[#293241]">
-
                               {product.title}
-
                             </span>
 
                           </div>
@@ -1713,16 +1965,25 @@ export default function UnifiedStoreAdminPage() {
                                       item.name === color
                                   );
 
+                                const mainCover =
+                                  validateImageUrl(
+                                    product.image_url
+                                  );
+
+                                const isCover =
+                                  Boolean(mainCover) &&
+                                  validateImageUrl(
+                                    product.color_images?.[color]
+                                  ) === mainCover;
+
                                 return (
                                   <div
                                     key={color}
-
                                     className="flex items-center gap-1"
                                   >
 
                                     <span
                                       className="w-4 h-4 rounded-full border border-black"
-
                                       style={{
                                         backgroundColor:
                                           option?.hex ||
@@ -1731,13 +1992,19 @@ export default function UnifiedStoreAdminPage() {
                                     />
 
                                     <span className="text-[10px]">
-
                                       {color}
-
                                     </span>
 
                                     {product.color_images?.[color] && (
                                       <CheckCircle className="w-3 h-3 text-[#008066]" />
+                                    )}
+
+                                    {isCover && (
+                                      <span title="Main Product Image">
+
+                                        <Star className="w-3 h-3 text-[#008066] fill-[#008066]" />
+
+                                      </span>
                                     )}
 
                                   </div>
@@ -1755,19 +2022,15 @@ export default function UnifiedStoreAdminPage() {
 
                           <button
                             type="button"
-
                             disabled={submitting}
-
                             onClick={() =>
                               toggleAvailability(
                                 product.id,
-
                                 Boolean(
                                   product.is_available
                                 )
                               )
                             }
-
                             className={`px-3 py-1 text-xs font-bold border border-black ${
                               product.is_available
                                 ? 'bg-green-200 text-green-900'
@@ -1783,7 +2046,7 @@ export default function UnifiedStoreAdminPage() {
 
                         </td>
 
-                        {/* ACTIONS */}
+                        {/* PRODUCT ACTIONS */}
 
                         <td className="p-3">
 
@@ -1791,13 +2054,10 @@ export default function UnifiedStoreAdminPage() {
 
                             <button
                               type="button"
-
                               onClick={() =>
                                 handleEditClick(product)
                               }
-
                               className="text-[#293241] p-2 bg-white border border-black"
-
                               title="Edit Product"
                             >
 
@@ -1808,13 +2068,10 @@ export default function UnifiedStoreAdminPage() {
                             <button
                               type="button"
                               disabled={submitting}
-
                               onClick={() =>
                                 deleteProduct(product.id)
                               }
-
                               className="text-[#C62828] p-2 bg-white border border-black"
-
                               title="Delete Product"
                             >
 

@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { StoreProduct } from '@/types';
 import { ArrowRight, ShoppingBag } from 'lucide-react';
 
-// Use the colours already stored on each product. These swatches are only
-// availability indicators; selecting a variant happens on the product page.
 const COLOR_SWATCHES: Record<string, string> = {
   green: '#008066',
   cream: '#F4F1EA',
@@ -23,58 +21,108 @@ const COLOR_SWATCHES: Record<string, string> = {
 
 function getColorHex(color: string) {
   const name = color.trim().toLowerCase();
+
   return COLOR_SWATCHES[name] ?? color.trim();
 }
 
-function getAvailableColors(colors: string[] | undefined | null): string[] {
+function getAvailableColors(
+  colors: string[] | undefined | null
+): string[] {
   return Array.from(
-    new Set((colors || []).map((color) => color.trim()).filter(Boolean))
+    new Set(
+      (colors || [])
+        .map((color) => color.trim())
+        .filter(Boolean)
+    )
   );
 }
+
+// --------------------------------------------------
+// MAIN PRODUCT IMAGE
+// --------------------------------------------------
+
+function getProductImage(product: StoreProduct): string {
+  // Always prioritise the cover selected by the administrator.
+
+  if (product.image_url?.trim()) {
+    return product.image_url.trim();
+  }
+
+  // Only use a colour image when there is no main image.
+
+  const firstColorImage = product.colors
+    ?.map((color) => product.color_images?.[color])
+    .find((image) => Boolean(image?.trim()));
+
+  if (firstColorImage) {
+    return firstColorImage.trim();
+  }
+
+  return (
+    Object.values(product.color_images || {})
+      .find((image) => Boolean(image?.trim())) || ''
+  );
+}
+
+// --------------------------------------------------
+// STOREFRONT
+// --------------------------------------------------
 
 export default function StoreFront({
   products,
 }: {
   products: StoreProduct[];
 }) {
-  const [activeCategory, setActiveCategory] = useState('all');
+  const [activeCategory, setActiveCategory] =
+    useState('all');
 
-  const categories = useMemo(() => [
-    { key: 'all', label: 'All Items' },
-    ...Array.from(new Set(products.map((product) => product.category)))
-      .filter((category) => category && category !== 'all')
-      .sort()
-      .map((category) => ({
-        key: category,
-        label: category.replace(/-/g, ' '),
-      })),
-  ], [products]);
+  const categories = useMemo(
+    () => [
+      {
+        key: 'all',
+        label: 'All Items',
+      },
+
+      ...Array.from(
+        new Set(
+          products.map((product) => product.category)
+        )
+      )
+        .filter(
+          (category) =>
+            category && category !== 'all'
+        )
+        .sort()
+        .map((category) => ({
+          key: category,
+          label: category.replace(/-/g, ' '),
+        })),
+    ],
+    [products]
+  );
 
   const selectedCategory = categories.some(
     (category) => category.key === activeCategory
-  ) ? activeCategory : 'all';
+  )
+    ? activeCategory
+    : 'all';
 
   const filteredProducts = useMemo(() => {
-    if (selectedCategory === 'all') return products;
+    if (selectedCategory === 'all') {
+      return products;
+    }
 
     return products.filter(
-      (product) => product.category === selectedCategory
+      (product) =>
+        product.category === selectedCategory
     );
   }, [selectedCategory, products]);
-
-  // Keep the same default product image behaviour as the original cards.
-  const getProductImage = (product: StoreProduct) => {
-    const firstColorImage = product.colors
-      ?.map((color) => product.color_images?.[color])
-      .find((image) => Boolean(image));
-
-    return firstColorImage || product.image_url;
-  };
 
   return (
     <div className="max-w-7xl mx-auto px-1 sm:px-2 md:px-3 pb-12">
 
       {/* CATEGORY FILTERS */}
+
       <div className="flex flex-wrap gap-3 mb-10 border-b-2 border-black pb-6">
         {categories.map((cat) => (
           <button
@@ -94,8 +142,10 @@ export default function StoreFront({
       </div>
 
       {/* PRODUCT GRID */}
+
       {filteredProducts.length === 0 ? (
         <div className="text-center py-20 bg-[#F4F1EA] border-2 border-black">
+
           <ShoppingBag className="w-12 h-12 mx-auto text-[#008066] mb-4" />
 
           <h3 className="text-xl font-bold text-[#293241]">
@@ -105,15 +155,22 @@ export default function StoreFront({
           <p className="text-gray-600 text-sm mt-2">
             Please check back soon for new merchandise.
           </p>
+
         </div>
       ) : (
         <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+
           {filteredProducts.map((product) => {
-            const currentImage = getProductImage(product);
-            const availableColors = getAvailableColors(product.colors);
-            const accessibleColorLabel = availableColors.length
-              ? `, available colours: ${availableColors.join(', ')}`
-              : '';
+            const currentImage =
+              getProductImage(product);
+
+            const availableColors =
+              getAvailableColors(product.colors);
+
+            const accessibleColorLabel =
+              availableColors.length
+                ? `, available colours: ${availableColors.join(', ')}`
+                : '';
 
             return (
               <Link
@@ -122,7 +179,11 @@ export default function StoreFront({
                 aria-label={`View ${product.title}, ₦${Number(product.price).toLocaleString('en-NG')}${accessibleColorLabel}`}
                 className="group min-w-0 bg-[#F4F1EA] border-2 border-black shadow-[6px_6px_0px_#000000] flex flex-col overflow-hidden hover:-translate-y-1 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008066]"
               >
+
+                {/* ADMINISTRATOR'S SELECTED COVER */}
+
                 <div className="relative aspect-square border-b-2 border-black bg-white overflow-hidden">
+
                   {currentImage ? (
                     <img
                       src={currentImage}
@@ -132,12 +193,18 @@ export default function StoreFront({
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
+
                       <ShoppingBag className="w-10 h-10 text-[#293241]/30" />
+
                     </div>
                   )}
+
                 </div>
 
                 <div className="p-3 sm:p-4 flex flex-1 flex-col gap-2">
+
+                  {/* AVAILABLE COLOURS */}
+
                   {availableColors.length > 0 && (
                     <div
                       className="flex flex-wrap items-center gap-1.5"
@@ -148,17 +215,25 @@ export default function StoreFront({
                           key={color}
                           title={color}
                           className="block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border border-black/60 bg-[#E8E5DE]"
-                          style={{ backgroundColor: getColorHex(color) }}
+                          style={{
+                            backgroundColor:
+                              getColorHex(color),
+                          }}
                         />
                       ))}
                     </div>
                   )}
 
+                  {/* PRODUCT TITLE */}
+
                   <h3 className="text-sm sm:text-base lg:text-lg font-extrabold text-[#293241] leading-tight break-words line-clamp-2 group-hover:text-[#008066]">
                     {product.title}
                   </h3>
 
+                  {/* PRODUCT PRICE */}
+
                   <div className="flex items-center justify-between gap-2 mt-auto">
+
                     <span className="text-base sm:text-lg font-extrabold text-[#008066] break-words">
                       ₦{Number(product.price).toLocaleString('en-NG')}
                     </span>
@@ -169,11 +244,13 @@ export default function StoreFront({
                     >
                       <ArrowRight className="w-4 h-4" />
                     </span>
+
                   </div>
                 </div>
               </Link>
             );
           })}
+
         </div>
       )}
     </div>

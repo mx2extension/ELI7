@@ -25,6 +25,28 @@ function reply(data: unknown, status = 200) {
 }
 
 // --------------------------------------------------
+// IMAGE URL VALIDATION
+// --------------------------------------------------
+
+function validateImageUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value.trim());
+
+    if (!['https:', 'http:'].includes(url.protocol)) {
+      return null;
+    }
+
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+// --------------------------------------------------
 // FETCH ADMINISTRATION DATA
 // --------------------------------------------------
 
@@ -48,31 +70,37 @@ export async function GET() {
       scans,
       counts,
     ] = await Promise.all([
-      db.from('store_products')
+      db
+        .from('store_products')
         .select('*')
         .order('created_at', { ascending: false }),
 
-      db.from('store_orders')
+      db
+        .from('store_orders')
         .select('*')
         .is('archived_at', null)
         .order('created_at', { ascending: false }),
 
-      db.from('store_order_tracking')
+      db
+        .from('store_order_tracking')
         .select(
           'order_id, tracking_reference, order_status, updated_at'
         ),
 
-      db.from('merchandise_releases')
+      db
+        .from('merchandise_releases')
         .select('*')
         .is('archived_at', null)
         .order('created_at', { ascending: false }),
 
-      db.from('merchandise_items')
+      db
+        .from('merchandise_items')
         .select('*')
         .is('archived_at', null)
         .order('serial_number', { ascending: true }),
 
-      db.from('merchandise_scan_logs')
+      db
+        .from('merchandise_scan_logs')
         .select('*')
         .order('scanned_at', { ascending: false })
         .limit(200),
@@ -112,9 +140,7 @@ export async function GET() {
       releaseCounts.set(
         String(entry.release_id),
         {
-          allocated_count:
-            Number(entry.serial_count),
-
+          allocated_count: Number(entry.serial_count),
           active_allocated_count:
             Number(entry.active_serial_count),
         }
@@ -126,33 +152,26 @@ export async function GET() {
 
       products: products.data || [],
 
-      orders: (orders.data || []).map(
-        (order) => ({
-          ...order,
+      orders: (orders.data || []).map((order) => ({
+        ...order,
 
-          tracking:
-            tracking.data?.find(
-              (entry) =>
-                String(entry.order_id) ===
-                String(order.id)
-            ) || null,
-        })
-      ),
+        tracking:
+          tracking.data?.find(
+            (entry) =>
+              String(entry.order_id) === String(order.id)
+          ) || null,
+      })),
 
-      releases: (releases.data || []).map(
-        (release) => ({
-          ...release,
+      releases: (releases.data || []).map((release) => ({
+        ...release,
 
-          ...(
-            releaseCounts.get(
-              String(release.id)
-            ) || {
-              allocated_count: 0,
-              active_allocated_count: 0,
-            }
-          ),
-        })
-      ),
+        ...(
+          releaseCounts.get(String(release.id)) || {
+            allocated_count: 0,
+            active_allocated_count: 0,
+          }
+        ),
+      })),
 
       items: activeItems.map((item) => ({
         ...item,
@@ -161,27 +180,23 @@ export async function GET() {
           getVerificationUrl(item.qr_token),
       })),
 
-      scans: (scans.data || []).filter(
-        (scan) =>
-          activeItemIds.has(
-            String(
-              scan.merchandise_item_id ||
-              scan.item_id ||
-              ''
-            )
+      scans: (scans.data || []).filter((scan) =>
+        activeItemIds.has(
+          String(
+            scan.merchandise_item_id ||
+            scan.item_id ||
+            ''
           )
+        )
       ),
     });
+
   } catch (error) {
-    console.error(
-      'Store admin fetch failed:',
-      error
-    );
+    console.error('Store admin fetch failed:', error);
 
     return reply(
       {
-        error:
-          'Unable to load store administration data.',
+        error: 'Unable to load store administration data.',
       },
       500
     );
@@ -226,18 +241,13 @@ export async function POST(request: NextRequest) {
         if (
           typeof id !== 'string' ||
           !UUID.test(id) ||
-          ![
-            'qr',
-            'release',
-            'single',
-            'cart',
-          ].includes(body.kind) ||
+          !['qr', 'release', 'single', 'cart'].includes(
+            body.kind
+          ) ||
           body.confirmed !== true
         ) {
           return reply(
-            {
-              error: 'Invalid archive request.',
-            },
+            { error: 'Invalid archive request.' },
             400
           );
         }
@@ -294,8 +304,10 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        const colorImages:
-          Record<string, string> = {};
+        // Validate every individual colour image.
+
+        const colorImages: Record<string, string> =
+          Object.create(null);
 
         for (const color of p.colors) {
           if (
@@ -308,37 +320,75 @@ export async function POST(request: NextRequest) {
             );
           }
 
-          const url = new URL(
+          const image = validateImageUrl(
             p.color_images[color]
           );
 
-          if (
-            !['https:', 'http:'].includes(
-              url.protocol
-            )
-          ) {
+          if (!image) {
             return reply(
-              { error: 'Invalid image URL.' },
+              {
+                error: `Invalid image URL for ${color}.`,
+              },
               400
             );
           }
 
-          colorImages[color] = url.toString();
+          colorImages[color] = image;
+        }
+
+        // ----------------------------------------------
+        // MAIN PRODUCT IMAGE
+        // ----------------------------------------------
+
+        let mainImage = colorImages[p.colors[0]];
+
+        if (
+          p.image_url !== undefined &&
+          p.image_url !== null
+        ) {
+          if (typeof p.image_url !== 'string') {
+            return reply(
+              { error: 'Invalid main product image.' },
+              400
+            );
+          }
+
+          if (p.image_url.trim()) {
+            const selectedImage = validateImageUrl(
+              p.image_url
+            );
+
+            if (!selectedImage) {
+              return reply(
+                {
+                  error: 'Please provide a valid main product image URL.',
+                },
+                400
+              );
+            }
+
+            mainImage = selectedImage;
+          }
         }
 
         const product = {
           title: p.title.trim(),
+
           category,
+
           price: Number(p.price),
 
           description: String(
             p.description || ''
           ).trim(),
 
-          image_url: colorImages[p.colors[0]],
+          // Preserve the administrator's selected cover.
+          image_url: mainImage,
 
           sizes: p.sizes,
+
           colors: p.colors,
+
           color_images: colorImages,
         };
 
@@ -370,9 +420,7 @@ export async function POST(request: NextRequest) {
           typeof body.is_available !== 'boolean'
         ) {
           return reply(
-            {
-              error: 'Invalid availability.',
-            },
+            { error: 'Invalid availability.' },
             400
           );
         }
@@ -394,22 +442,23 @@ export async function POST(request: NextRequest) {
       // --------------------------------------------------
 
       case 'delete_product': {
-        const [orders, releases] =
-          await Promise.all([
-            db.from('store_orders')
-              .select('id', {
-                count: 'exact',
-                head: true,
-              })
-              .eq('product_id', id),
+        const [orders, releases] = await Promise.all([
+          db
+            .from('store_orders')
+            .select('id', {
+              count: 'exact',
+              head: true,
+            })
+            .eq('product_id', id),
 
-            db.from('merchandise_releases')
-              .select('id', {
-                count: 'exact',
-                head: true,
-              })
-              .eq('product_id', id),
-          ]);
+          db
+            .from('merchandise_releases')
+            .select('id', {
+              count: 'exact',
+              head: true,
+            })
+            .eq('product_id', id),
+        ]);
 
         if (orders.error) throw orders.error;
         if (releases.error) throw releases.error;
@@ -492,13 +541,8 @@ export async function POST(request: NextRequest) {
       // --------------------------------------------------
 
       case 'create_release': {
-        const editionSize = Number(
-          body.edition_size
-        );
-
-        const serialStart = Number(
-          body.serial_start
-        );
+        const editionSize = Number(body.edition_size);
+        const serialStart = Number(body.serial_start);
 
         if (
           typeof body.release_name !== 'string' ||
@@ -542,14 +586,14 @@ export async function POST(request: NextRequest) {
           .insert({
             product_id: product.id,
 
-            release_name:
-              body.release_name.trim(),
+            release_name: body.release_name.trim(),
 
             description: String(
               body.description || ''
             ).trim(),
 
             edition_size: editionSize,
+
             serial_start: serialStart,
 
             serial_end:
@@ -641,6 +685,7 @@ export async function POST(request: NextRequest) {
     return reply({
       success: true,
     });
+
   } catch (error: unknown) {
     console.error(
       'Store administration operation failed:',
