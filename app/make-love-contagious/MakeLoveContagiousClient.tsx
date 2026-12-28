@@ -1,6 +1,12 @@
 'use client';
 
 import {
+  MLCCheckoutDialog,
+  MLCRecovery,
+  type MLCDraft,
+} from '@/components/make-love-contagious/MLCPayment';
+
+import {
   useState,
   useEffect,
   useRef,
@@ -70,6 +76,21 @@ const buttonClass =
 const panelClass =
   'bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[5px_5px_0px_#0A0A0A]';
 
+const campaignWatermarkStyle = {
+
+  backgroundColor: '#FFFFFE',
+
+  backgroundImage:
+    'linear-gradient(rgba(255,255,254,0.84), rgba(255,255,254,0.84)), url("https://res.cloudinary.com/drnrbfltr/image/upload/v1797611628/Make_Love_Contagious_Hand-Lettered_Graphic_lywsqj.png")',
+
+  backgroundSize: '100% 100%, contain',
+
+  backgroundPosition: 'center, center',
+
+  backgroundRepeat: 'no-repeat',
+
+};
+
 const patternStyle = {
   backgroundColor: '#F4F1EA',
   backgroundImage: `url("${MLC_BACKGROUND}")`,
@@ -84,6 +105,18 @@ const transparentStyle = {
   backgroundSize: '16px 16px',
 };
 
+const DELIVERY_COUNTRIES =
+  (["AD","AE","AF","AG","AI","AL","AM","AO","AQ","AR","AS","AT","AU","AW","AX","AZ","BA","BB","BD","BE","BF","BG","BH","BI","BJ","BL","BM","BN","BO","BQ","BR","BS","BT","BV","BW","BY","BZ","CA","CC","CD","CF","CG","CH","CI","CK","CL","CM","CN","CO","CR","CU","CV","CW","CX","CY","CZ","DE","DJ","DK","DM","DO","DZ","EC","EE","EG","EH","ER","ES","ET","FI","FJ","FK","FM","FO","FR","GA","GB","GD","GE","GF","GG","GH","GI","GL","GM","GN","GP","GQ","GR","GS","GT","GU","GW","GY","HK","HM","HN","HR","HT","HU","ID","IE","IL","IM","IN","IO","IQ","IR","IS","IT","JE","JM","JO","JP","KE","KG","KH","KI","KM","KN","KP","KR","KW","KY","KZ","LA","LB","LC","LI","LK","LR","LS","LT","LU","LV","LY","MA","MC","MD","ME","MF","MG","MH","MK","ML","MM","MN","MO","MP","MQ","MR","MS","MT","MU","MV","MW","MX","MY","MZ","NA","NC","NE","NF","NG","NI","NL","NO","NP","NR","NU","NZ","OM","PA","PE","PF","PG","PH","PK","PL","PM","PN","PR","PS","PT","PW","PY","QA","RE","RO","RS","RU","RW","SA","SB","SC","SD","SE","SG","SH","SI","SJ","SK","SL","SM","SN","SO","SR","SS","ST","SV","SX","SY","SZ","TC","TD","TF","TG","TH","TJ","TK","TL","TM","TN","TO","TR","TT","TV","TW","TZ","UA","UG","UM","US","UY","UZ","VA","VC","VE","VG","VI","VN","VU","WF","WS","XK","YE","YT","ZA","ZM","ZW"])
+    .map(code => ({
+      code,
+
+      name: new Intl.DisplayNames(
+        ['en'],
+        { type: 'region' }
+      ).of(code) || code,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
 const initialOrder = {
   customer_name: '',
   email: '',
@@ -91,7 +124,7 @@ const initialOrder = {
   delivery_address: '',
   city: '',
   state: '',
-  country: 'Nigeria',
+  country: 'NG',
   shirt_size: 'L',
   quantity: 1,
   customer_notes: '',
@@ -659,7 +692,8 @@ function CampaignQRCard({
         />
       </div>
 
-      <div className="p-3 border-t-2 border-[#0A0A0A] space-y-2">
+      <div style={campaignWatermarkStyle}
+  className="p-3 border-t-2 border-[#0A0A0A] space-y-2">
         <QRDownloadButton />
 
         <p className="text-[10px] text-center text-[#293241]/65">
@@ -692,7 +726,10 @@ function ResponsiveSection({
   children: ReactNode;
 }) {
   return (
-    <div id={sectionId} className="bg-[#FFFFFE] border-2 border-[#0A0A0A] scroll-mt-28" style={sectionId ? { overflowAnchor: 'none' } : undefined}>
+    <div id={sectionId} className="bg-[#FFFFFE] border-2 border-[#0A0A0A] scroll-mt-28" style={{
+    ...campaignWatermarkStyle,
+    overflowAnchor: sectionId ? 'none' : undefined,
+  }}>
 
       {/* Desktop: always expanded */}
 
@@ -1165,12 +1202,15 @@ export default function MakeLoveContagiousClient() {
   const [previewError, setPreviewError] = useState('');
   const [messageError, setMessageError] = useState('');
 
+  const [paymentDraft, setPaymentDraft] =
+    useState<MLCDraft | null>(null);
+
   const [showDownload, setShowDownload] = useState(false);
   const [showOrder, setShowOrder] = useState(false);
 
   const [downloading, setDownloading] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const submitting = false;
 
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState('');
@@ -1678,61 +1718,37 @@ export default function MakeLoveContagiousClient() {
     setShowOrder(true);
   }
 
-  async function handleDownload(background: boolean) {
-    if (downloading) return;
+
+  function handleDownload(background: boolean) {
 
     personalize();
 
     if (!validateArtwork(background)) return;
 
-    setDownloading(true);
+    setShowDownload(false);
 
-    try {
-      const front = await generateMLCArtwork({
+    setPaymentDraft({
+      kind: 'digital',
+      accepted: true,
+      shirtColor,
+
+      design: {
         message: message.trim(),
         invitation: invitation.trim(),
         artworkColor,
         designStyle,
         includeBackground: background,
-        templateVersion: MLC_TEMPLATE_VERSION,
-      }, 4500);
-      const frontBlob = await canvasPNG(front);
-      front.width = front.height = 1;
-      const back = await generateBackPrintQR(4500);
-      const backBlob = await canvasPNG(back);
-      back.width = back.height = 1;
-      const zip = new JSZip();
-      zip.file(`01-front-${background ? 'patterned' : 'transparent'}.png`, frontBlob);
-      zip.file('02-back-official-qr.png', backBlob);
-      const pack = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-      const url = URL.createObjectURL(pack);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'make-love-contagious-print-pack.zip';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      setDownloadNotice('Print pack prepared. Check your downloads, then extract both PNG files.');
-
-      setShowDownload(false);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to download artwork.'
-      );
-    } finally {
-      setDownloading(false);
-    }
+        templateVersion:
+          designStyle === 'classic'
+            ? 1
+            : MLC_TEMPLATE_VERSION,
+      },
+    });
   }
 
-  async function handleOrder(
-    event: FormEvent<HTMLFormElement>
-  ) {
-    event.preventDefault();
+  function handleOrder(event: FormEvent<HTMLFormElement>) {
 
-    if (submitting) return;
+    event.preventDefault();
 
     personalize();
 
@@ -1740,52 +1756,103 @@ export default function MakeLoveContagiousClient() {
       return;
     }
 
-    setSubmitting(true);
+    setShowOrder(false);
+
+    setPaymentDraft({
+      kind: 'shirt',
+      accepted: true,
+      shirtColor,
+      order: { ...order },
+
+      design: {
+        message: message.trim(),
+        invitation: invitation.trim(),
+        artworkColor,
+        designStyle,
+        includeBackground,
+        templateVersion:
+          designStyle === 'classic'
+            ? 1
+            : MLC_TEMPLATE_VERSION,
+      },
+    });
+  }
+
+  async function downloadPaidPack(
+    design: import('@/lib/make-love-contagious').MLCDesign
+  ) {
+
+    setDownloading(true);
 
     try {
-      const response = await fetch(
-        '/api/make-love-contagious/orders',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            ...order,
-            message: message.trim(),
-            invitation: invitation.trim(),
-            artwork_color: artworkColor,
-            shirt_color: shirtColor,
-            design_style: designStyle,
-            include_background: includeBackground,
-            accepted_guidelines: accepted,
-          }),
-        }
+
+      const front = await generateMLCArtwork(
+        design,
+        4500
       );
 
-      const result = await response.json();
+      let frontBlob: Blob;
 
-      if (!response.ok) {
-        throw new Error(
-          result.error || 'Unable to submit order.'
-        );
+      try {
+        frontBlob = await canvasPNG(front);
+      } finally {
+        front.width = front.height = 1;
       }
 
-      if (!result.order_reference) {
-        throw new Error(
-          'The server did not return an order reference.'
-        );
+      const back = await generateBackPrintQR(4500);
+
+      let backBlob: Blob;
+
+      try {
+        backBlob = await canvasPNG(back);
+      } finally {
+        back.width = back.height = 1;
       }
 
-      setOrderReference(result.order_reference);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Something went wrong.'
+      const zip = new JSZip();
+
+      zip.file(
+        '01-front-' +
+          (design.includeBackground
+            ? 'patterned'
+            : 'transparent') +
+          '.png',
+        frontBlob
       );
+
+      zip.file(
+        '02-back-official-qr.png',
+        backBlob
+      );
+
+      const pack = await zip.generateAsync({
+        type: 'blob',
+        compression: 'STORE',
+      });
+
+      const url = URL.createObjectURL(pack);
+
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = 'make-love-contagious-print-pack.zip';
+
+      document.body.appendChild(link);
+
+      link.click();
+      link.remove();
+
+      window.setTimeout(
+        () => URL.revokeObjectURL(url),
+        60000
+      );
+
+      setDownloadNotice(
+        'Your verified print pack is ready. Extract both PNG files.'
+      );
+
     } finally {
-      setSubmitting(false);
+      setDownloading(false);
     }
   }
 
@@ -1847,6 +1914,8 @@ export default function MakeLoveContagiousClient() {
 
   return (
     <main className="min-h-screen w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 pt-8 md:pt-12 pb-28 lg:pb-16 space-y-8 md:space-y-12">
+
+      <MLCRecovery onDownload={downloadPaidPack} />
 
       {/* HERO */}
 
@@ -1968,7 +2037,8 @@ export default function MakeLoveContagiousClient() {
             className="min-w-0 w-full space-y-3 lg:sticky lg:top-24 scroll-mt-24"
           >
             <div className={`${panelClass} overflow-hidden`}>
-              <div className="flex items-center justify-between gap-3 px-4 py-3 border-b-2 border-[#0A0A0A]">
+              <div style={campaignWatermarkStyle}
+  className="flex items-center justify-between gap-3 px-4 py-3 border-b-2 border-[#0A0A0A]">
                 <div>
                   <p className="text-[10px] uppercase font-bold text-[#008066]">
                     Live Artwork Preview
@@ -2025,7 +2095,8 @@ export default function MakeLoveContagiousClient() {
                 </div>
               </div>
 
-              <div className="border-t-2 border-[#0A0A0A] px-3 py-2 flex items-center justify-between gap-3 min-w-0">
+              <div style={campaignWatermarkStyle}
+  className="border-t-2 border-[#0A0A0A] px-3 py-2 flex items-center justify-between gap-3 min-w-0">
                 <div className="flex flex-wrap flex-1 min-w-0 items-center gap-1">
                   {MLC_SLIDES.map((item, index) => (
                     <button
@@ -2103,7 +2174,7 @@ export default function MakeLoveContagiousClient() {
             </div>
 
             <p className="text-center text-[11px] text-[#293241]/65">
-              Customize for free or download the current design · Two PNG files · 4500 × 5400 pixels
+              Customize for free · Digital print pack from $1 or ₦1,500
             </p>
 
             <button
@@ -2578,7 +2649,8 @@ export default function MakeLoveContagiousClient() {
       <section
         ref={backPrintRef}
         id="official-back-print"
-        className={`${panelClass} scroll-mt-24`}
+        style={campaignWatermarkStyle}
+  className={`${panelClass} scroll-mt-24`}
       >
         <div className="flex items-center gap-3 p-4 border-b-2 border-[#0A0A0A]">
           <QrCode className="w-7 h-7 text-[#008066]" />
@@ -2613,7 +2685,7 @@ export default function MakeLoveContagiousClient() {
             </p>
 
             <p className="text-sm leading-relaxed">
-              Your free print pack includes both your personalized
+              Your digital print pack includes both your personalized
               front artwork and the official campaign QR artwork.
               You can also download the back-print QR separately below.
             </p>
@@ -2798,12 +2870,12 @@ export default function MakeLoveContagiousClient() {
           <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="mlc-guide-title" tabIndex={-1} onClick={event => event.stopPropagation()} className={`${panelClass} w-full max-w-md max-h-[85dvh] overflow-y-auto p-5 space-y-4`}>
             <div className="flex items-start justify-between gap-3"><Heart className="w-8 h-8 text-[#008066]"/><button type="button" aria-label="Close guide" onClick={() => setShowGuide(false)} className="p-2"><X className="w-5 h-5"/></button></div>
             <h2 id="mlc-guide-title" className="text-2xl font-extrabold">Create your own message of love.</h2>
-            <p className="text-sm">Your personalized artwork is free. Follow these simple steps.</p>
+            <p className="text-sm">Create and preview your design for free. The digital print pack starts at $1 or ₦1,500.</p>
             <ol className="space-y-3 text-sm list-decimal pl-5">
               <li><strong>Choose a design.</strong> Select one of the seven templates.</li>
               <li><strong>Personalize your message.</strong> Write what you can freely offer and your invitation.</li>
               <li><strong>Choose colours and background.</strong> Keep your message readable against the shirt.</li>
-              <li><strong>Review and print.</strong> Open Print Pack, accept the guidelines and download both PNG files in the ZIP. Extract them before printing.</li>
+              <li><strong>Review and print.</strong> Open Print Pack, accept the guidelines, complete your contribution and download both PNG files in the ZIP. Extract them before printing.</li>
             </ol>
             <p className="text-xs bg-[#F4F1EA] p-3">Model illustrations are previews only. Print the official front artwork and back QR artwork, not the model.</p>
             <button type="button" className={`${buttonClass} bg-[#008066] text-white w-full`} onClick={() => { startCustomization(); setShowGuide(false); }}>Create my artwork <ArrowRight className="w-4 h-4"/></button>
@@ -2829,7 +2901,7 @@ export default function MakeLoveContagiousClient() {
                 </h2>
 
                 <p className="text-xs text-[#293241]/65">
-                  Free · Two PNG files in one ZIP
+                  From $1 or ₦1,500 · Digital artwork only
                 </p>
               </div>
 
@@ -2897,7 +2969,7 @@ export default function MakeLoveContagiousClient() {
                 {renderAgreement()}
                 <button type="button" disabled={!accepted || downloading} onClick={() => handleDownload(includeBackground)} className={`${buttonClass} w-full min-h-12 bg-[#008066] text-white`}>
                   {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                  {downloading ? 'Preparing both files...' : 'Confirm & Download Both Files'}
+                  {downloading ? 'Preparing both files...' : 'Review Contribution & Download'}
                 </button>
               </fieldset>
 
@@ -2989,8 +3061,7 @@ export default function MakeLoveContagiousClient() {
                   </div>
 
                   <p className="text-sm leading-relaxed">
-                    Our team will contact you regarding
-                    pricing, payment and delivery.
+                    Check your payment details before production begins.
                   </p>
 
                   <div className="bg-[#F4F1EA] border border-[#0A0A0A]/25 p-4 space-y-3">
@@ -3171,8 +3242,9 @@ export default function MakeLoveContagiousClient() {
                     <label className="block space-y-2 text-xs font-bold">
                       <span>Country</span>
 
-                      <input
+                      <select
                         required
+                        autoComplete="country"
                         value={order.country}
                         onChange={(event) =>
                           setOrder({
@@ -3181,7 +3253,20 @@ export default function MakeLoveContagiousClient() {
                           })
                         }
                         className={inputClass}
-                      />
+                      >
+                        <option value="">
+                          Select your country
+                        </option>
+
+                        {DELIVERY_COUNTRIES.map(country => (
+                          <option
+                            key={country.code}
+                            value={country.code}
+                          >
+                            {country.name}
+                          </option>
+                        ))}
+                      </select>
                     </label>
 
                     <label className="block space-y-2 text-xs font-bold">
@@ -3207,10 +3292,7 @@ export default function MakeLoveContagiousClient() {
                   </fieldset>
 
                   <div className="bg-[#008066]/5 border border-[#008066]/30 p-3 text-xs leading-relaxed">
-                    This is an order request. Our team will
-                    confirm pricing and delivery arrangements
-                    before payment. No payment is collected
-                    at this stage.
+                    Review your shirt price and calculated delivery cost before secure payment. Production starts after payment is verified.
                   </div>
 
                   {error && (
@@ -3235,7 +3317,7 @@ export default function MakeLoveContagiousClient() {
 
                     {submitting
                       ? 'Submitting Order...'
-                      : 'Submit Order Request'}
+                      : 'Review Price & Delivery'}
                   </button>
                 </form>
               )}
@@ -3243,6 +3325,14 @@ export default function MakeLoveContagiousClient() {
           </div>
         </div>
       )}
+      {paymentDraft && (
+        <MLCCheckoutDialog
+          key={paymentDraft.kind}
+          draft={paymentDraft}
+          onClose={() => setPaymentDraft(null)}
+        />
+      )}
+
     </main>
   );
 }

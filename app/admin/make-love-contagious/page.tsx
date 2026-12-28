@@ -1,4 +1,8 @@
 'use client';
+
+import {
+  MLCPaymentRegister,
+} from '@/components/make-love-contagious/MLCPayment';
 import { useAdminPassword, adminPasswordHeader } from '../password-context';
 
 import {
@@ -90,6 +94,7 @@ interface MLCOrder {
   unit_price: number;
   delivery_fee: number;
   total_amount: number;
+  additional_contribution?: number;
   currency: string;
 
   payment_reference: string | null;
@@ -564,7 +569,8 @@ export default function MakeLoveContagiousAdminPage() {
     selectedOrder
       ? Number(edit.unit_price) *
           selectedOrder.quantity +
-        Number(edit.delivery_fee)
+        Number(edit.delivery_fee) +
+        Number(selectedOrder.additional_contribution || 0)
       : 0;
 
   const priceLocked =
@@ -925,6 +931,10 @@ export default function MakeLoveContagiousAdminPage() {
         </button>
       </div>
 
+      <MLCPaymentRegister
+        password={adminPasswordHeader(apiPassword)}
+      />
+
       <section className={`${panelClass} p-5 sm:p-7 space-y-3`}>
         <div className="inline-flex items-center gap-2 bg-[#008066] text-white border-2 border-[#0A0A0A] px-3 py-1.5 text-xs font-bold uppercase">
           <Heart className="w-4 h-4" />
@@ -1143,6 +1153,14 @@ export default function MakeLoveContagiousAdminPage() {
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge status={order.payment_status} />
                   <StatusBadge status={order.order_status} />
+
+                  {order.admin_notes?.includes(
+                    'DELIVERY ADDRESS REVIEW REQUIRED'
+                  ) && (
+                    <span className="text-xs font-bold border border-yellow-600 bg-yellow-100 text-yellow-900 px-2 py-1">
+                      Contact Customer - Delivery
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -1666,6 +1684,17 @@ export default function MakeLoveContagiousAdminPage() {
                       </strong>
                     </div>
 
+                    <div className="flex justify-between gap-3 text-sm">
+                      <span>Additional support</span>
+
+                      <strong>
+                        {formatMoney(
+                          Number(selectedOrder.additional_contribution || 0),
+                          selectedOrder.currency
+                        )}
+                      </strong>
+                    </div>
+
                     <div className="border-t border-[#0A0A0A]/25 pt-3 flex items-center justify-between gap-3">
                       <span className="font-bold">
                         Total
@@ -1685,7 +1714,13 @@ export default function MakeLoveContagiousAdminPage() {
 
                     <select
                       value={edit.payment_status}
-                      disabled={saving}
+                      disabled={
+                        saving ||
+                        Boolean(
+                          selectedOrder.payment_reference
+                            ?.startsWith('ELI7-MLC-')
+                        )
+                      }
                       onChange={(event) =>
                         setEdit((current) => ({
                           ...current,

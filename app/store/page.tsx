@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { createClient } from '@supabase/supabase-js';
 import type { StoreProduct } from '@/types';
+
 import StorePageClient from './StorePageClient';
+
+import StoreFloatingActions from '@/components/store/StoreFloatingActions';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,19 +20,25 @@ const supabase = createClient(
 // SOCIAL SHARING IMAGE
 // --------------------------------------------------
 
-function getSocialImage(imageUrl?: string | null): string {
+function getSocialImage(
+  imageUrl?: string | null
+): string {
   if (!imageUrl?.trim()) {
     return DEFAULT_IMAGE;
   }
 
   try {
-    const url = new URL(imageUrl.trim(), BASE_URL);
+    const url = new URL(
+      imageUrl.trim(),
+      BASE_URL
+    );
 
     if (!['http:', 'https:'].includes(url.protocol)) {
       return DEFAULT_IMAGE;
     }
 
     // Optimize Cloudinary images for social sharing.
+
     if (
       url.hostname === 'res.cloudinary.com' &&
       url.pathname.includes('/image/upload/')
@@ -41,6 +50,7 @@ function getSocialImage(imageUrl?: string | null): string {
     }
 
     return url.toString();
+
   } catch {
     return DEFAULT_IMAGE;
   }
@@ -50,7 +60,9 @@ function getSocialImage(imageUrl?: string | null): string {
 // GET PRODUCT COVER IMAGE
 // --------------------------------------------------
 
-function getProductImage(product: StoreProduct): string {
+function getProductImage(
+  product: StoreProduct
+): string {
   const firstColorImage = product.colors
     ?.map((color) => product.color_images?.[color])
     .find((image) => Boolean(image?.trim()));
@@ -76,15 +88,23 @@ function getProductImage(product: StoreProduct): string {
 // FETCH AVAILABLE PRODUCTS
 // --------------------------------------------------
 
-async function getAvailableProducts(): Promise<StoreProduct[]> {
+async function getAvailableProducts(): Promise<
+  StoreProduct[]
+> {
   const { data, error } = await supabase
     .from('store_products')
     .select('*')
     .eq('is_available', true)
-    .order('created_at', { ascending: false });
+    .order('created_at', {
+      ascending: false,
+    });
 
   if (error) {
-    console.error('Store metadata fetch error:', error);
+    console.error(
+      'Store metadata fetch error:',
+      error
+    );
+
     return [];
   }
 
@@ -98,9 +118,12 @@ async function getAvailableProducts(): Promise<StoreProduct[]> {
 export async function generateMetadata(): Promise<Metadata> {
   const products = await getAvailableProducts();
 
-  // Select the newest available product with a usable image.
+  // Select the newest available product
+  // with a usable image.
+
   const coverProduct = products.find(
-    (product) => getProductImage(product) !== DEFAULT_IMAGE
+    (product) =>
+      getProductImage(product) !== DEFAULT_IMAGE
   );
 
   const image = coverProduct
@@ -115,7 +138,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const url = `${BASE_URL}/store`;
 
   const imageAlt =
-    coverProduct?.title || 'ELI7 Foundation Support Store';
+    coverProduct?.title ||
+    'ELI7 Foundation Support Store';
 
   const isOptimizedCloudinaryImage = image.includes(
     '/image/upload/f_jpg,q_auto,w_1200,h_630,c_pad,b_auto/'
@@ -141,9 +165,12 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: 'website',
       locale: 'en_NG',
+
       title: `${title} | ELI7 Foundation`,
+
       description,
       url,
+
       siteName: 'ELI7 Foundation',
 
       images: [
@@ -169,7 +196,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
     twitter: {
       card: 'summary_large_image',
+
       title: `${title} | ELI7 Foundation`,
+
       description,
 
       images: [
@@ -200,5 +229,13 @@ export async function generateMetadata(): Promise<Metadata> {
 // --------------------------------------------------
 
 export default function StorePage() {
-  return <StorePageClient />;
+  return (
+    <>
+      <StorePageClient />
+
+      {/* FLOATING CART, TRACK ORDER AND WHATSAPP */}
+
+      <StoreFloatingActions />
+    </>
+  );
 }

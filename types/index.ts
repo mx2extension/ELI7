@@ -1,8 +1,7 @@
-
 export interface StoreProduct {
   id: string;
   title: string;
-  category: 't-shirts' | 'sweatshirts' | 'face-caps';
+  category: string;
   price: number;
   description: string | null;
   image_url: string;

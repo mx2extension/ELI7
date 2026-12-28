@@ -65,18 +65,46 @@ export default function PaystackVerificationPage() {
 
         const donation = result.donation;
 
+        // Use the verified Paystack reference,
+        // not the numeric transaction ID.
+        const paymentReference =
+          donation.reference || reference;
+
+        const amount = Number(donation.amount);
+
+        const currency = String(
+          donation.currency || ''
+        ).toUpperCase();
+
+        if (
+          typeof paymentReference !== 'string' ||
+          !paymentReference.trim() ||
+          paymentReference !== reference ||
+          typeof donation.donorName !== 'string' ||
+          !Number.isFinite(amount) ||
+          amount <= 0 ||
+          !/^[A-Z]{3}$/.test(currency) ||
+          !donation.completedAt ||
+          !Number.isFinite(
+            new Date(donation.completedAt).getTime()
+          )
+        ) {
+          throw new Error(
+            'Your payment was confirmed, but the donation details could not be prepared. Please contact ELI7 Foundation.'
+          );
+        }
+
+        if (!active) return;
+
         sessionStorage.setItem(
           'eli7_successful_donation',
           JSON.stringify({
             donorName: donation.donorName,
-            amount: Number(donation.amount),
-            currency: donation.currency,
+            amount,
+            currency,
             purpose: donation.purpose,
-            transactionId:
-              donation.transactionId || donation.reference,
-            completedAt:
-              donation.completedAt ||
-              new Date().toISOString(),
+            reference: paymentReference,
+            completedAt: donation.completedAt,
           })
         );
 
@@ -135,11 +163,19 @@ export default function PaystackVerificationPage() {
               checked whether the first transaction was successful.
             </p>
 
-            <a
-              href="/donate"
-              className="inline-flex items-center justify-center bg-[#293241] text-white px-6 py-3 border-2 border-[#0A0A0A] text-xs font-bold uppercase"
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full inline-flex items-center justify-center bg-[#00897B] text-white px-6 py-3 border-2 border-[#0A0A0A] text-xs font-bold uppercase"
             >
-              Return to Donations
+              Retry Verification
+            </button>
+
+            <a
+              href="/contact"
+              className="w-full inline-flex items-center justify-center bg-[#293241] text-white px-6 py-3 border-2 border-[#0A0A0A] text-xs font-bold uppercase"
+            >
+              Contact Our Team
             </a>
 
           </div>

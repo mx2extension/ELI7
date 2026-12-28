@@ -220,101 +220,60 @@ function getProductImage(product: StoreProduct) {
 }
 
 // ==================================================
-// PRODUCT SHOWCASE
+// HERO MERCHANDISE SHOWCASE
 // ==================================================
 
-function SlidingMarquee({
-  products,
-}: {
-  products: StoreProduct[];
-}) {
-  if (!products || products.length === 0) {
-    return null;
+type HeroSlide = {
+  productId: string;
+  title: string;
+  image: string;
+};
+
+const HERO_SLIDE_INTERVAL = 5500;
+
+function buildHeroSlides(products: StoreProduct[]): HeroSlide[] {
+  const slides: HeroSlide[] = [];
+  const usedImages = new Set<string>();
+
+  function addSlide(
+    product: StoreProduct,
+    image?: string | null,
+    color?: string
+  ) {
+    const url = typeof image === 'string' ? image.trim() : '';
+    if (!url || usedImages.has(url) || slides.length >= 8) return;
+
+    usedImages.add(url);
+    slides.push({
+      productId: product.id,
+      title: color ? `${product.title} — ${color}` : product.title,
+      image: url,
+    });
   }
 
-  return (
-    <section className="space-y-5">
+  const isClothing = (product: StoreProduct) =>
+    /hoodie|shirt|sweatshirt|jacket|apparel|clothing|wear|polo|top/i.test(
+      `${product.category} ${product.title}`
+    );
 
-      <div className="flex items-center justify-between gap-4">
+  // Feature apparel first, followed by the other merchandise.
+  const orderedProducts = [
+    ...products.filter(isClothing),
+    ...products.filter((product) => !isClothing(product)),
+  ];
 
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#008066]">
-            Merchandise Collection
-          </p>
+  // Show distinct products before displaying alternate colours.
+  for (const product of orderedProducts) {
+    addSlide(product, getProductImage(product));
+  }
 
-          <h2 className="text-xl md:text-2xl font-extrabold text-[#293241]">
-            Made for a purpose.
-          </h2>
-        </div>
+  for (const product of orderedProducts) {
+    for (const color of product.colors || []) {
+      addSlide(product, product.color_images?.[color], color);
+    }
+  }
 
-        <a
-          href="#products-section"
-          className="inline-flex items-center gap-2 text-xs md:text-sm font-bold text-[#008066] hover:underline"
-        >
-          Explore Collection
-          <ArrowRight className="w-4 h-4" />
-        </a>
-
-      </div>
-
-      <div className="relative">
-
-        <div className="flex gap-4 md:gap-6 overflow-x-auto pb-5 pt-2 snap-x snap-mandatory store-scrollbar">
-
-          {products.map((item) => {
-            const displayImage = getProductImage(item);
-
-            return (
-              <Link
-                key={item.id}
-                href={`/store/${item.id}`}
-                onClick={saveStoreScrollPosition}
-                className="group w-[165px] sm:w-[200px] md:w-[230px] flex-shrink-0 snap-start bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[4px_4px_0px_#0A0A0A] hover:shadow-[6px_6px_0px_#008066] transition-all duration-300 overflow-hidden"
-              >
-
-                <div className="aspect-square relative overflow-hidden bg-[#F4F1EA] border-b-2 border-[#0A0A0A]">
-
-                  {displayImage ? (
-                    <img
-                      src={displayImage}
-                      alt={item.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Shirt className="w-12 h-12 text-[#293241]/30" />
-                    </div>
-                  )}
-
-                  <div className="absolute bottom-3 right-3 w-8 h-8 bg-[#FFFFFE] border border-[#0A0A0A] flex items-center justify-center group-hover:bg-[#008066] group-hover:text-white transition-colors">
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-
-                </div>
-
-                <div className="p-4 space-y-2">
-
-                  <h3 className="font-bold text-sm text-[#293241] truncate">
-                    {item.title}
-                  </h3>
-
-                  <p className="text-sm text-[#008066] font-extrabold">
-                    ₦{Number(item.price).toLocaleString('en-NG')}
-                  </p>
-
-                </div>
-
-              </Link>
-            );
-          })}
-
-        </div>
-
-      </div>
-
-    </section>
-  );
+  return slides;
 }
 
 // ==================================================
@@ -1495,6 +1454,92 @@ export default function StorePageContainer() {
     });
   };
 
+  // All hero images come from the available store products.
+  const heroSlides = useMemo(() => buildHeroSlides(products), [products]);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [heroHovered, setHeroHovered] = useState(false);
+  const [heroReducedMotion, setHeroReducedMotion] = useState(false);
+  const heroTouchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const heroCount = heroSlides.length;
+  const activeHeroIndex = heroCount > 0 ? heroIndex % heroCount : 0;
+  const heroSlide = heroSlides[activeHeroIndex];
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPreference = () => setHeroReducedMotion(media.matches);
+
+    syncPreference();
+    media.addEventListener('change', syncPreference);
+    return () => media.removeEventListener('change', syncPreference);
+  }, []);
+
+  useEffect(() => {
+    if (
+      heroCount < 2 ||
+      heroPaused ||
+      heroHovered ||
+      heroReducedMotion ||
+      viewAbout
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setHeroIndex((previous) => (previous + 1) % heroCount);
+    }, HERO_SLIDE_INTERVAL);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    heroCount,
+    heroIndex,
+    heroPaused,
+    heroHovered,
+    heroReducedMotion,
+    viewAbout,
+  ]);
+
+  function changeHeroSlide(direction: number) {
+    if (heroCount < 2) return;
+
+    // Let a customer browse at their own pace after manual navigation.
+    setHeroPaused(true);
+    setHeroIndex(
+      (previous) => ((previous % heroCount) + direction + heroCount) % heroCount
+    );
+  }
+
+  function handleHeroTouchStart(event: React.TouchEvent<HTMLElement>) {
+    const target = event.target;
+
+    if (
+      event.touches.length !== 1 ||
+      (target instanceof Element && target.closest('a, button'))
+    ) {
+      heroTouchStart.current = null;
+      return;
+    }
+
+    const touch = event.touches[0];
+    heroTouchStart.current = { x: touch.clientX, y: touch.clientY };
+  }
+
+  function handleHeroTouchEnd(event: React.TouchEvent<HTMLElement>) {
+    const start = heroTouchStart.current;
+    heroTouchStart.current = null;
+    const touch = event.changedTouches[0];
+
+    if (!start || !touch) return;
+
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      changeHeroSlide(dx < 0 ? 1 : -1);
+    }
+  }
+
   // ==================================================
   // ABOUT STORE DISPLAY
   // ==================================================
@@ -1696,7 +1741,51 @@ export default function StorePageContainer() {
           COMMUNITY OUTREACH BANNER
       ========================================== */}
 
-      <section className="relative bg-[#008066] text-white border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] overflow-hidden">
+      <section
+        className="relative bg-[#008066] text-white border-2 border-[#0A0A0A] shadow-[6px_6px_0px_#0A0A0A] overflow-hidden touch-pan-y"
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') setHeroHovered(true);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') setHeroHovered(false);
+        }}
+        onFocusCapture={(event) => {
+          if (
+            event.target.matches(':focus-visible') &&
+            !event.currentTarget.contains(event.relatedTarget as Node | null)
+          ) {
+            setHeroPaused(true);
+          }
+        }}
+        onTouchStart={handleHeroTouchStart}
+        onTouchEnd={handleHeroTouchEnd}
+        onTouchCancel={() => {
+          heroTouchStart.current = null;
+        }}
+      >
+
+        {heroSlide && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 right-0 w-full lg:w-[44%] overflow-hidden pointer-events-none"
+          >
+            <div
+              key={heroSlide.image}
+              className="absolute inset-0 store-hero-image-enter"
+            >
+              <img
+                src={heroSlide.image}
+                alt=""
+                className="w-full h-full object-cover object-center opacity-[0.20] lg:opacity-70"
+                onError={(event) => {
+                  event.currentTarget.style.visibility = 'hidden';
+                }}
+              />
+            </div>
+
+            <div className="absolute inset-0 bg-gradient-to-r from-[#008066] via-[#008066]/65 to-[#00664F]/35 lg:to-[#008066]/20" />
+          </div>
+        )}
 
         <div
           aria-hidden="true"
@@ -1710,7 +1799,7 @@ export default function StorePageContainer() {
 
         <div className="relative z-10 p-6 sm:p-9 lg:p-12">
 
-          <div className="grid lg:grid-cols-[1.5fr_0.5fr] items-center gap-8">
+          <div className="grid lg:grid-cols-[1.5fr_0.5fr] items-center gap-5 lg:gap-8">
 
             <div className="space-y-5">
 
@@ -1775,20 +1864,73 @@ export default function StorePageContainer() {
 
             </div>
 
-            <div className="hidden lg:flex items-center justify-center">
+            {heroSlide ? (
+              <div className="min-w-0 flex flex-wrap items-center justify-between gap-2 lg:self-end lg:flex-col lg:items-end">
+                <Link
+                  href={`/store/${heroSlide.productId}`}
+                  onClick={saveStoreScrollPosition}
+                  className="min-w-0 max-w-full text-xs font-bold leading-snug text-white bg-black/35 px-2.5 py-2 border border-white/35 hover:underline break-words"
+                  title={heroSlide.title}
+                >
+                  {heroSlide.title}
+                </Link>
 
-              <div className="relative w-44 h-44 border-2 border-white/40 rounded-full flex items-center justify-center">
+                {heroCount > 1 && (
+                  <div
+                    role="group"
+                    aria-label="Browse merchandise images"
+                    className="flex shrink-0 items-center gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => changeHeroSlide(-1)}
+                      aria-label="Previous merchandise image"
+                      className="w-10 h-10 flex items-center justify-center bg-black/30 border border-white/60 hover:bg-black/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                    </button>
 
-                <div className="absolute inset-3 border border-white/25 rounded-full" />
+                    <span
+                      aria-live={heroPaused || heroReducedMotion ? 'polite' : 'off'}
+                      className="text-[11px] font-bold bg-black/30 px-2 py-1.5"
+                    >
+                      {activeHeroIndex + 1}/{heroCount}
+                    </span>
 
-                <HandHeart
-                  strokeWidth={1.2}
-                  className="w-24 h-24 text-white"
-                />
+                    <button
+                      type="button"
+                      onClick={() => changeHeroSlide(1)}
+                      aria-label="Next merchandise image"
+                      className="w-10 h-10 flex items-center justify-center bg-black/30 border border-white/60 hover:bg-black/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
 
+                    {!heroReducedMotion && (
+                      <button
+                        type="button"
+                        onClick={() => setHeroPaused((previous) => !previous)}
+                        aria-label={heroPaused ? 'Resume merchandise slideshow' : 'Pause merchandise slideshow'}
+                        className="w-10 h-10 flex items-center justify-center bg-black/30 border border-white/60 hover:bg-black/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                      >
+                        {heroPaused ? (
+                          <Play className="w-4 h-4" />
+                        ) : (
+                          <Pause className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-
-            </div>
+            ) : (
+              <div className="hidden lg:flex items-center justify-center">
+                <div className="relative w-44 h-44 border-2 border-white/40 rounded-full flex items-center justify-center">
+                  <div className="absolute inset-3 border border-white/25 rounded-full" />
+                  <HandHeart strokeWidth={1.2} className="w-24 h-24 text-white" />
+                </div>
+              </div>
+            )}
 
           </div>
 
@@ -1827,181 +1969,6 @@ export default function StorePageContainer() {
           ))}
 
         </div>
-
-      </section>
-
-      {/* ==========================================
-          MAKE LOVE CONTAGIOUS
-      ========================================== */}
-
-      <MakeLoveContagiousBanner />
-
-      {/* ==========================================
-          ARRAYED LIKE NONE PARTNERSHIP
-      ========================================== */}
-
-      <section className="space-y-10">
-
-        <div className="grid lg:grid-cols-[1fr_0.8fr] items-center gap-8">
-
-          <div className="space-y-5">
-
-            <div className="inline-flex items-center gap-2 text-[#008066] text-xs font-bold uppercase tracking-[0.18em]">
-
-              <Sparkles className="w-4 h-4" />
-
-              Official Merchandise
-
-            </div>
-
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight tracking-tight text-[#293241]">
-
-              Support the Cause
-
-              <span className="block text-[#008066]">
-                With Every Purchase.
-              </span>
-
-            </h2>
-
-            <p className="text-sm md:text-base text-[#293241]/75 leading-relaxed max-w-xl">
-
-              Discover purpose-driven merchandise
-              created in partnership with Arrayed
-              Like None.
-
-              Our serialized merchandise comes with
-              a unique QR code and a personal message
-              of gratitude.
-
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3">
-
-              <button
-                type="button"
-                onClick={(e) => toggleView(true, e)}
-                className="inline-flex items-center gap-2 bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A] px-5 py-3 text-sm font-bold text-[#293241] hover:bg-[#F4F1EA] transition-colors"
-              >
-
-                Learn About Our Store
-
-                <ArrowRight className="w-4 h-4" />
-
-              </button>
-
-            </div>
-
-          </div>
-
-          {/* PARTNERSHIP LOGO */}
-
-          <div className="bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[5px_5px_0px_#0A0A0A] p-6 md:p-9 flex flex-col items-center text-center space-y-5">
-
-            <p className="text-[10px] uppercase tracking-[0.25em] font-bold text-[#293241]/60">
-
-              In Proud Partnership With
-
-            </p>
-
-            <button
-              ref={quoteTriggerRef}
-              type="button"
-              onClick={() => setShowQuoteModal(true)}
-              className="group relative p-4 cursor-pointer"
-              title="Click to view scripture"
-              aria-label="View Arrayed Like None scripture"
-            >
-
-              <Image
-                src={PARTNER_LOGO}
-                alt="Arrayed Like None Logo"
-                width={230}
-                height={90}
-                className="object-contain store-partner-glow group-hover:scale-105 transition-transform duration-300"
-              />
-
-            </button>
-
-            <div className="w-12 h-0.5 bg-[#008066]" />
-
-            <button
-              type="button"
-              onClick={() => setShowQuoteModal(true)}
-              className="inline-flex items-center gap-2 text-xs font-bold text-[#008066] hover:underline"
-            >
-
-              <BookOpen className="w-4 h-4" />
-
-              Discover the Scripture Behind the Name
-
-            </button>
-
-          </div>
-
-        </div>
-
-        {/* TRUST INFORMATION */}
-
-        <div className="grid sm:grid-cols-3 gap-4">
-
-          {[
-            {
-              icon: ShieldCheck,
-              title: 'Serialized Merchandise',
-              description:
-                'Unique serial references for eligible limited-edition merchandise.',
-            },
-            {
-              icon: Heart,
-              title: 'Meaningful Support',
-              description:
-                'Your purchases contribute to our humanitarian initiatives.',
-            },
-            {
-              icon: Package,
-              title: 'Purposeful Collections',
-              description:
-                'Explore merchandise that connects your support to a greater cause.',
-            },
-          ].map((item) => (
-            <div
-              key={item.title}
-              className="bg-[#FFFFFE] border-2 border-[#0A0A0A] p-5 flex items-start gap-4"
-            >
-
-              <div className="w-10 h-10 shrink-0 bg-[#F4F1EA] border border-[#0A0A0A] flex items-center justify-center">
-
-                <item.icon className="w-5 h-5 text-[#008066]" />
-
-              </div>
-
-              <div className="space-y-2">
-
-                <h3 className="text-sm font-extrabold text-[#293241]">
-
-                  {item.title}
-
-                </h3>
-
-                <p className="text-xs leading-relaxed text-[#293241]/70">
-
-                  {item.description}
-
-                </p>
-
-              </div>
-
-            </div>
-          ))}
-
-        </div>
-
-        {/* EXISTING PRODUCT SHOWCASE */}
-
-        {!loading && !fetchError && (
-          <SlidingMarquee products={products} />
-        )}
 
       </section>
 
@@ -2185,7 +2152,7 @@ export default function StorePageContainer() {
 
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
 
               {Array.from({ length: 4 }).map((_, index) => (
                 <div
@@ -2195,13 +2162,11 @@ export default function StorePageContainer() {
 
                   <div className="aspect-square bg-[#E8E5DE]" />
 
-                  <div className="p-4 space-y-3">
+                  <div className="p-3 sm:p-4 space-y-2">
 
                     <div className="h-4 w-3/4 bg-[#E8E5DE]" />
 
                     <div className="h-4 w-1/2 bg-[#E8E5DE]" />
-
-                    <div className="h-9 bg-[#E8E5DE]" />
 
                   </div>
 
@@ -2310,6 +2275,175 @@ export default function StorePageContainer() {
           <StoreFront products={filteredProducts} />
 
         )}
+
+      </section>
+
+      {/* ==========================================
+          MAKE LOVE CONTAGIOUS
+      ========================================== */}
+
+      <MakeLoveContagiousBanner />
+
+      {/* ==========================================
+          ARRAYED LIKE NONE PARTNERSHIP
+      ========================================== */}
+
+      <section className="space-y-10">
+
+        <div className="grid lg:grid-cols-[1fr_0.8fr] items-center gap-8">
+
+          <div className="space-y-5">
+
+            <div className="inline-flex items-center gap-2 text-[#008066] text-xs font-bold uppercase tracking-[0.18em]">
+
+              <Sparkles className="w-4 h-4" />
+
+              Official Merchandise
+
+            </div>
+
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight tracking-tight text-[#293241]">
+
+              Support the Cause
+
+              <span className="block text-[#008066]">
+                With Every Purchase.
+              </span>
+
+            </h2>
+
+            <p className="text-sm md:text-base text-[#293241]/75 leading-relaxed max-w-xl">
+
+              Discover purpose-driven merchandise
+              created in partnership with Arrayed
+              Like None.
+
+              Our serialized merchandise comes with
+              a unique QR code and a personal message
+              of gratitude.
+
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+
+              <button
+                type="button"
+                onClick={(e) => toggleView(true, e)}
+                className="inline-flex items-center gap-2 bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[3px_3px_0px_#0A0A0A] px-5 py-3 text-sm font-bold text-[#293241] hover:bg-[#F4F1EA] transition-colors"
+              >
+
+                Learn About Our Store
+
+                <ArrowRight className="w-4 h-4" />
+
+              </button>
+
+            </div>
+
+          </div>
+
+          {/* PARTNERSHIP LOGO */}
+
+          <div className="bg-[#FFFFFE] border-2 border-[#0A0A0A] shadow-[5px_5px_0px_#0A0A0A] p-6 md:p-9 flex flex-col items-center text-center space-y-5">
+
+            <p className="text-[10px] uppercase tracking-[0.25em] font-bold text-[#293241]/60">
+
+              In Proud Partnership With
+
+            </p>
+
+            <button
+              ref={quoteTriggerRef}
+              type="button"
+              onClick={() => setShowQuoteModal(true)}
+              className="group relative p-4 cursor-pointer"
+              title="Click to view scripture"
+              aria-label="View Arrayed Like None scripture"
+            >
+
+              <Image
+                src={PARTNER_LOGO}
+                alt="Arrayed Like None Logo"
+                width={230}
+                height={90}
+                className="object-contain store-partner-glow group-hover:scale-105 transition-transform duration-300"
+              />
+
+            </button>
+
+            <div className="w-12 h-0.5 bg-[#008066]" />
+
+            <button
+              type="button"
+              onClick={() => setShowQuoteModal(true)}
+              className="inline-flex items-center gap-2 text-xs font-bold text-[#008066] hover:underline"
+            >
+
+              <BookOpen className="w-4 h-4" />
+
+              Discover the Scripture Behind the Name
+
+            </button>
+
+          </div>
+
+        </div>
+
+        {/* TRUST INFORMATION */}
+
+        <div className="grid sm:grid-cols-3 gap-4">
+
+          {[
+            {
+              icon: ShieldCheck,
+              title: 'Serialized Merchandise',
+              description:
+                'Unique serial references for eligible limited-edition merchandise.',
+            },
+            {
+              icon: Heart,
+              title: 'Meaningful Support',
+              description:
+                'Your purchases contribute to our humanitarian initiatives.',
+            },
+            {
+              icon: Package,
+              title: 'Purposeful Collections',
+              description:
+                'Explore merchandise that connects your support to a greater cause.',
+            },
+          ].map((item) => (
+            <div
+              key={item.title}
+              className="bg-[#FFFFFE] border-2 border-[#0A0A0A] p-5 flex items-start gap-4"
+            >
+
+              <div className="w-10 h-10 shrink-0 bg-[#F4F1EA] border border-[#0A0A0A] flex items-center justify-center">
+
+                <item.icon className="w-5 h-5 text-[#008066]" />
+
+              </div>
+
+              <div className="space-y-2">
+
+                <h3 className="text-sm font-extrabold text-[#293241]">
+
+                  {item.title}
+
+                </h3>
+
+                <p className="text-xs leading-relaxed text-[#293241]/70">
+
+                  {item.description}
+
+                </p>
+
+              </div>
+
+            </div>
+          ))}
+
+        </div>
 
       </section>
 
@@ -2595,10 +2729,22 @@ function StoreStyles() {
 
       }
 
+      /* HERO MERCHANDISE TRANSITION */
+
+      .store-hero-image-enter {
+        animation: storeHeroImageEnter 0.55s ease-out both;
+      }
+
+      @keyframes storeHeroImageEnter {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
       /* ACCESSIBILITY */
 
       @media (prefers-reduced-motion: reduce) {
 
+        .store-hero-image-enter,
         .store-partner-glow,
         .store-modal-enter,
         .campaign-message-slide,

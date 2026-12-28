@@ -2,7 +2,11 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
+
 import ProductDetailClient from './ProductDetailClient';
+
+import StoreFloatingActions from '@/components/store/StoreFloatingActions';
+
 import type { StoreProduct } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +34,7 @@ const getProduct = cache(
 
     if (error) {
       console.error('Product fetch error:', error);
+
       return null;
     }
 
@@ -41,19 +46,25 @@ const getProduct = cache(
 // SOCIAL SHARING IMAGE
 // --------------------------------------------------
 
-function getSocialImage(imageUrl?: string | null): string {
+function getSocialImage(
+  imageUrl?: string | null
+): string {
   if (!imageUrl?.trim()) {
     return DEFAULT_IMAGE;
   }
 
   try {
-    const url = new URL(imageUrl.trim(), BASE_URL);
+    const url = new URL(
+      imageUrl.trim(),
+      BASE_URL
+    );
 
     if (!['http:', 'https:'].includes(url.protocol)) {
       return DEFAULT_IMAGE;
     }
 
     // Optimize Cloudinary images for social sharing.
+
     if (
       url.hostname === 'res.cloudinary.com' &&
       url.pathname.includes('/image/upload/')
@@ -65,6 +76,7 @@ function getSocialImage(imageUrl?: string | null): string {
     }
 
     return url.toString();
+
   } catch {
     return DEFAULT_IMAGE;
   }
@@ -74,7 +86,9 @@ function getSocialImage(imageUrl?: string | null): string {
 // GET PRODUCT COVER IMAGE
 // --------------------------------------------------
 
-function getProductImage(product: StoreProduct): string {
+function getProductImage(
+  product: StoreProduct
+): string {
   const firstColorImage = product.colors
     ?.map((color) => product.color_images?.[color])
     .find((image) => Boolean(image?.trim()));
@@ -112,13 +126,15 @@ export async function generateMetadata({
   params,
 }: Props): Promise<Metadata> {
   const { id } = await params;
+
   const product = await getProduct(id);
 
   if (!product) {
     return {
       title: 'Product Not Found',
 
-      description: 'This product is currently unavailable.',
+      description:
+        'This product is currently unavailable.',
 
       robots: {
         index: false,
@@ -156,6 +172,7 @@ export async function generateMetadata({
 
   return {
     title: `${title} | Support Store`,
+
     description,
 
     alternates: {
@@ -169,6 +186,7 @@ export async function generateMetadata({
     ],
 
     creator: 'ELI7 Foundation',
+
     publisher: 'ELI7 Foundation',
 
     robots: {
@@ -186,10 +204,15 @@ export async function generateMetadata({
 
     openGraph: {
       type: 'website',
+
       locale: 'en_NG',
+
       url: productUrl,
+
       siteName: 'ELI7 Foundation',
+
       title,
+
       description,
 
       images: [
@@ -215,7 +238,9 @@ export async function generateMetadata({
 
     twitter: {
       card: 'summary_large_image',
+
       title,
+
       description,
 
       images: [
@@ -243,5 +268,13 @@ export default async function ProductPage({
     notFound();
   }
 
-  return <ProductDetailClient product={product} />;
+  return (
+    <>
+      <ProductDetailClient product={product} />
+
+      {/* FLOATING CART, TRACK ORDER AND WHATSAPP */}
+
+      <StoreFloatingActions />
+    </>
+  );
 }

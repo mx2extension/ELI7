@@ -278,7 +278,7 @@ export async function manageTeamMemberCredential(
       {
         p_id: requireId(id),
         p_action: action,
-        p_expires_at: expiresAt,
+        p_expires_at: null,
       }
     );
 

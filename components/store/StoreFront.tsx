@@ -1,30 +1,36 @@
-
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { StoreProduct } from '@/types';
-import { ShoppingBag } from 'lucide-react';
-import CheckoutModal from './CheckoutModal';
+import { ArrowRight, ShoppingBag } from 'lucide-react';
 
-const categories = [
-  { key: 'all', label: 'All Items' },
-  { key: 't-shirts', label: 'T-Shirts' },
-  { key: 'sweatshirts', label: 'Sweatshirts' },
-  { key: 'face-caps', label: 'Face Caps' },
-];
-
-const brandColors: Record<string, string> = {
-  Green: '#008066',
-  Cream: '#F4F1EA',
-  Black: '#000000',
-  'Navy Blue': '#293241',
-  Red: '#C62828',
+// Use the colours already stored on each product. These swatches are only
+// availability indicators; selecting a variant happens on the product page.
+const COLOR_SWATCHES: Record<string, string> = {
+  green: '#008066',
+  cream: '#F4F1EA',
+  'carton cream': '#C9B79C',
+  black: '#000000',
+  'navy blue': '#293241',
+  red: '#C62828',
+  white: '#FFFFFF',
+  'forest green': '#228B22',
+  beige: '#D8C5A8',
+  grey: '#808080',
+  gray: '#808080',
 };
 
-const getColorHex = (color: string) => {
-  return brandColors[color] || color;
-};
+function getColorHex(color: string) {
+  const name = color.trim().toLowerCase();
+  return COLOR_SWATCHES[name] ?? color.trim();
+}
+
+function getAvailableColors(colors: string[] | undefined | null): string[] {
+  return Array.from(
+    new Set((colors || []).map((color) => color.trim()).filter(Boolean))
+  );
+}
 
 export default function StoreFront({
   products,
@@ -33,31 +39,31 @@ export default function StoreFront({
 }) {
   const [activeCategory, setActiveCategory] = useState('all');
 
-  const [selectedProduct, setSelectedProduct] =
-    useState<StoreProduct | null>(null);
+  const categories = useMemo(() => [
+    { key: 'all', label: 'All Items' },
+    ...Array.from(new Set(products.map((product) => product.category)))
+      .filter((category) => category && category !== 'all')
+      .sort()
+      .map((category) => ({
+        key: category,
+        label: category.replace(/-/g, ' '),
+      })),
+  ], [products]);
 
-  // Tracks the colour currently being previewed on each product card.
-  const [previewColors, setPreviewColors] = useState<
-    Record<string, string>
-  >({});
+  const selectedCategory = categories.some(
+    (category) => category.key === activeCategory
+  ) ? activeCategory : 'all';
 
   const filteredProducts = useMemo(() => {
-    if (activeCategory === 'all') return products;
+    if (selectedCategory === 'all') return products;
 
     return products.filter(
-      (product) => product.category === activeCategory
+      (product) => product.category === selectedCategory
     );
-  }, [activeCategory, products]);
+  }, [selectedCategory, products]);
 
-  // Get the correct image for the selected colour.
+  // Keep the same default product image behaviour as the original cards.
   const getProductImage = (product: StoreProduct) => {
-    const selectedColor = previewColors[product.id];
-
-    if (selectedColor && product.color_images?.[selectedColor]) {
-      return product.color_images[selectedColor];
-    }
-
-    // If no colour has been selected, use the first available colour image.
     const firstColorImage = product.colors
       ?.map((color) => product.color_images?.[color])
       .find((image) => Boolean(image));
@@ -66,7 +72,7 @@ export default function StoreFront({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-6 pb-20">
+    <div className="max-w-7xl mx-auto px-1 sm:px-2 md:px-3 pb-12">
 
       {/* CATEGORY FILTERS */}
       <div className="flex flex-wrap gap-3 mb-10 border-b-2 border-black pb-6">
@@ -74,9 +80,10 @@ export default function StoreFront({
           <button
             key={cat.key}
             type="button"
+            aria-pressed={selectedCategory === cat.key}
             onClick={() => setActiveCategory(cat.key)}
             className={`px-5 py-2.5 text-sm font-bold uppercase tracking-wider border-2 border-black transition-all shadow-[3px_3px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
-              activeCategory === cat.key
+              selectedCategory === cat.key
                 ? 'bg-[#008066] text-white'
                 : 'bg-[#F4F1EA] text-[#293241] hover:bg-[#293241] hover:text-white'
             }`}
@@ -100,163 +107,74 @@ export default function StoreFront({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
           {filteredProducts.map((product) => {
             const currentImage = getProductImage(product);
-            const selectedColor = previewColors[product.id];
+            const availableColors = getAvailableColors(product.colors);
+            const accessibleColorLabel = availableColors.length
+              ? `, available colours: ${availableColors.join(', ')}`
+              : '';
 
             return (
-              <div
+              <Link
                 key={product.id}
-                className="bg-[#F4F1EA] border-2 border-black shadow-[6px_6px_0px_#000000] flex flex-col overflow-hidden hover:-translate-y-1 transition-transform"
+                href={`/store/${product.id}`}
+                aria-label={`View ${product.title}, ₦${Number(product.price).toLocaleString('en-NG')}${accessibleColorLabel}`}
+                className="group min-w-0 bg-[#F4F1EA] border-2 border-black shadow-[6px_6px_0px_#000000] flex flex-col overflow-hidden hover:-translate-y-1 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008066]"
               >
-                {/* PRODUCT IMAGE - OPENS INDIVIDUAL PRODUCT PAGE */}
-                <Link
-                  href={`/store/${product.id}`}
-                  className="block aspect-square border-b-2 border-black bg-white overflow-hidden relative"
-                  aria-label={`View ${product.title}`}
-                >
-                  <img
-                    key={currentImage}
-                    src={currentImage}
-                    alt={
-                      selectedColor
-                        ? `${product.title} - ${selectedColor}`
-                        : product.title
-                    }
-                    className="w-full h-full object-cover transition-opacity duration-300"
-                  />
-
-                  <span className="absolute top-3 right-3 bg-[#C62828] text-white font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 border border-black">
-                    {product.category.replace('-', ' ')}
-                  </span>
-
-                  {selectedColor && (
-                    <span className="absolute bottom-3 left-3 bg-white text-[#293241] font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 border-2 border-black">
-                      {selectedColor}
-                    </span>
+                <div className="relative aspect-square border-b-2 border-black bg-white overflow-hidden">
+                  {currentImage ? (
+                    <img
+                      src={currentImage}
+                      alt={product.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-[1.025] transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <ShoppingBag className="w-10 h-10 text-[#293241]/30" />
+                    </div>
                   )}
-                </Link>
+                </div>
 
-                {/* PRODUCT DETAILS */}
-                <div className="p-5 flex flex-col flex-grow justify-between gap-5">
-                  <div>
-                    <h3 className="text-xl font-extrabold text-[#293241] leading-tight">
-                      <Link
-                        href={`/store/${product.id}`}
-                        className="hover:text-[#008066] transition-colors"
-                      >
-                        {product.title}
-                      </Link>
-                    </h3>
+                <div className="p-3 sm:p-4 flex flex-1 flex-col gap-2">
+                  {availableColors.length > 0 && (
+                    <div
+                      className="flex flex-wrap items-center gap-1.5"
+                      aria-hidden="true"
+                    >
+                      {availableColors.map((color) => (
+                        <span
+                          key={color}
+                          title={color}
+                          className="block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border border-black/60 bg-[#E8E5DE]"
+                          style={{ backgroundColor: getColorHex(color) }}
+                        />
+                      ))}
+                    </div>
+                  )}
 
-                    <p className="text-black/60 text-sm mt-2 line-clamp-2">
-                      {product.description}
-                    </p>
+                  <h3 className="text-sm sm:text-base lg:text-lg font-extrabold text-[#293241] leading-tight break-words line-clamp-2 group-hover:text-[#008066]">
+                    {product.title}
+                  </h3>
 
-                    {/* AVAILABLE COLOURS */}
-                    {product.colors?.length > 0 && (
-                      <div className="mt-4">
-                        <p className="text-[10px] uppercase tracking-wider font-bold text-[#293241] mb-2">
-                          Available Colours — Select to Preview
-                        </p>
-
-                        <div className="flex flex-wrap gap-3">
-                          {product.colors.map((color) => {
-                            const isSelected =
-                              selectedColor === color;
-
-                            const hasImage = Boolean(
-                              product.color_images?.[color]
-                            );
-
-                            return (
-                              <button
-                                key={color}
-                                type="button"
-                                onClick={() =>
-                                  setPreviewColors((previous) => ({
-                                    ...previous,
-                                    [product.id]: color,
-                                  }))
-                                }
-                                title={`${color}${hasImage ? ' — image available' : ''}`}
-                                aria-label={`Preview ${color} ${product.title}`}
-                                aria-pressed={isSelected}
-                                className={`w-8 h-8 rounded-full border-2 border-black shadow-sm transition-all ${
-                                  isSelected
-                                    ? 'ring-2 ring-[#008066] ring-offset-2 scale-110'
-                                    : 'hover:scale-110'
-                                }`}
-                                style={{
-                                  backgroundColor: getColorHex(color),
-                                }}
-                              />
-                            );
-                          })}
-                        </div>
-
-                        {selectedColor && (
-                          <p className="text-xs text-[#008066] font-semibold mt-2">
-                            Previewing: {selectedColor}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {/* AVAILABLE SIZES */}
-                    {product.sizes?.length > 0 && (
-                      <div className="mt-3">
-                        <p className="text-[10px] uppercase tracking-wider font-bold text-[#293241] mb-1">
-                          Available Sizes
-                        </p>
-
-                        <p className="text-xs text-gray-600 font-medium">
-                          {product.sizes.join(' · ')}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* PRICE AND ORDER BUTTON */}
-                  <div className="flex items-center justify-between gap-3 mt-2">
-                    <span className="text-xl md:text-2xl font-extrabold text-[#293241]">
+                  <div className="flex items-center justify-between gap-2 mt-auto">
+                    <span className="text-base sm:text-lg font-extrabold text-[#008066] break-words">
                       ₦{Number(product.price).toLocaleString('en-NG')}
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProduct(product)}
-                      disabled={
-                        !product.colors?.length ||
-                        !product.sizes?.length
-                      }
-                      className="inline-flex items-center gap-2 bg-[#008066] text-white font-bold text-xs uppercase px-4 py-3 border-2 border-black shadow-[3px_3px_0px_#000000] hover:bg-[#293241] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 w-7 h-7 flex items-center justify-center border border-black bg-white text-[#293241] group-hover:bg-[#008066] group-hover:text-white transition-colors"
                     >
-                      <ShoppingBag className="w-4 h-4" />
-                      Book Order
-                    </button>
+                      <ArrowRight className="w-4 h-4" />
+                    </span>
                   </div>
-
-                  {(!product.colors?.length ||
-                    !product.sizes?.length) && (
-                    <p className="text-xs text-[#C62828] font-semibold">
-                      Product options are being updated.
-                    </p>
-                  )}
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>
-      )}
-
-      {/* CHECKOUT */}
-      {selectedProduct && (
-        <CheckoutModal
-          product={selectedProduct}
-          onClose={() => setSelectedProduct(null)}
-        />
       )}
     </div>
   );

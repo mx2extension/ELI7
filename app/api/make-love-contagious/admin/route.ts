@@ -140,7 +140,12 @@ export async function GET(request: NextRequest) {
     }
 
     return json({
-      orders: data || [],
+      orders: (data || []).map(order => ({
+        ...order,
+        total_amount:
+          Number(order.total_amount || 0) +
+          Number(order.additional_contribution || 0),
+      })),
       total: count || 0,
       page,
       pageSize,
@@ -273,7 +278,7 @@ export async function PATCH(request: NextRequest) {
       await supabase
         .from('mlc_orders')
         .select(
-          'id, quantity, payment_status, unit_price, delivery_fee'
+          'id, quantity, payment_status, unit_price, delivery_fee, payment_reference'
         )
         .eq('id', id)
         .maybeSingle();
@@ -290,6 +295,19 @@ export async function PATCH(request: NextRequest) {
         { error: 'Order not found.' },
         404
       );
+    }
+
+    if (
+      existing.payment_reference?.startsWith('ELI7-MLC-') &&
+      (
+        payment_status !== existing.payment_status ||
+        unit_price !== Number(existing.unit_price) ||
+        delivery_fee !== Number(existing.delivery_fee)
+      )
+    ) {
+      return json({
+        error: 'Paystack-confirmed pricing and payment status are locked.',
+      }, 400);
     }
 
     // Prevent changes to the price of an already paid order.
@@ -360,7 +378,12 @@ export async function PATCH(request: NextRequest) {
 
     return json({
       success: true,
-      order: data,
+      order: {
+        ...data,
+        total_amount:
+          Number(data.total_amount || 0) +
+          Number(data.additional_contribution || 0),
+      },
     });
 
   } catch (error) {
