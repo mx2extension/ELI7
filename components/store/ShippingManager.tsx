@@ -30,6 +30,7 @@ type Kind = 'cart' | 'single';
 
 type Filter =
   | 'all'
+  | 'paid'
   | 'dispatch'
   | 'payment'
   | 'review'
@@ -156,9 +157,7 @@ function formatDate(value?: string | null) {
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) {
-    return '—';
-  }
+  if (Number.isNaN(date.getTime())) return '—';
 
   return date.toLocaleString('en-NG', {
     dateStyle: 'medium',
@@ -182,15 +181,12 @@ function isExpired(quote: Quote | null) {
 
   const expiry = Date.parse(quote.expires_at);
 
-  return (
-    !Number.isFinite(expiry) ||
-    expiry <= Date.now()
-  );
+  return !Number.isFinite(expiry) || expiry <= Date.now();
 }
 
 function getBookingGroup(
   booking: Booking
-): Exclude<Filter, 'all'> | 'cancelled' {
+): Exclude<Filter, 'all' | 'paid'> | 'cancelled' {
   const quote = booking.quote;
 
   if (
@@ -239,9 +235,7 @@ function getBookingGroup(
   }
 
   if (
-    ['quoted', 'payment_pending'].includes(
-      quote.status
-    )
+    ['quoted', 'payment_pending'].includes(quote.status)
   ) {
     return 'payment';
   }
@@ -252,13 +246,9 @@ function getBookingGroup(
 function getPaymentLabel(booking: Booking) {
   const quote = booking.quote;
 
-  if (!quote) {
-    return 'Shipping not yet calculated';
-  }
+  if (!quote) return 'Shipping not yet calculated';
 
-  if (quote.status === 'paid') {
-    return 'Paid';
-  }
+  if (quote.status === 'paid') return 'Paid';
 
   if (quote.status === 'payment_pending') {
     return 'Payment pending';
@@ -278,9 +268,7 @@ function getPaymentLabel(booking: Booking) {
 }
 
 function getBookingLabel(booking: Booking) {
-  if (booking.archived_at) {
-    return 'Archived';
-  }
+  if (booking.archived_at) return 'Archived';
 
   switch (getBookingGroup(booking)) {
     case 'dispatch':
@@ -380,8 +368,9 @@ export default function ShippingManager({
   const [archived, setArchived] =
     useState(false);
 
+  // Only verified paid orders are shown by default.
   const [activeFilter, setActiveFilter] =
-    useState<Filter>('all');
+    useState<Filter>('paid');
 
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -395,17 +384,11 @@ export default function ShippingManager({
   const [selected, setSelected] =
     useState<string | null>(null);
 
-  const [form, setForm] =
-    useState(emptyQuote);
+  const [form, setForm] = useState(emptyQuote);
+  const [place, setPlace] = useState(emptyLocation);
 
-  const [place, setPlace] =
-    useState(emptyLocation);
-
-  const [loading, setLoading] =
-    useState(true);
-
-  const [busy, setBusy] =
-    useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -454,10 +437,15 @@ export default function ShippingManager({
     setLoading(true);
 
     try {
+      const params = new URLSearchParams({
+        kind,
+        page: String(page),
+        archived: archived ? '1' : '0',
+        filter: archived ? 'all' : activeFilter,
+      });
+
       const response = await fetch(
-        `${ENDPOINT}?kind=${kind}&page=${page}&archived=${
-          archived ? '1' : '0'
-        }`,
+        `${ENDPOINT}?${params.toString()}`,
         {
           cache: 'no-store',
           signal,
@@ -472,24 +460,40 @@ export default function ShippingManager({
         );
       }
 
+      if (
+        !response.headers
+          .get('content-type')
+          ?.includes('application/json')
+      ) {
+        throw new Error(
+          'The requested shipping API is unavailable.'
+        );
+      }
+
       const result = await response.json();
 
       if (!response.ok || !result.success) {
         throw new Error(
           result.error ||
-            'Unable to load shipping bookings.'
+          'Unable to load shipping bookings.'
         );
       }
 
-      if (signal?.aborted) {
-        return false;
-      }
+      if (signal?.aborted) return false;
 
       setBookings(result.bookings || []);
       setLocations(result.locations || []);
       setHasMore(Boolean(result.hasMore));
 
+      if (
+        page > 0 &&
+        !result.bookings?.length
+      ) {
+        setPage((previous) => Math.max(0, previous - 1));
+      }
+
       return true;
+
     } catch (error) {
       if (!signal?.aborted) {
         setError(
@@ -500,6 +504,7 @@ export default function ShippingManager({
       }
 
       return false;
+
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -512,6 +517,7 @@ export default function ShippingManager({
 
     setSelected(null);
     setBookings([]);
+    setHasMore(false);
     setError('');
     setMessage('');
     setShowManualQuote(false);
@@ -521,7 +527,7 @@ export default function ShippingManager({
     return () => controller.abort();
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, page, archived]);
+  }, [kind, page, archived, activeFilter]);
 
   // --------------------------------------------------
   // ADMIN OPERATIONS
@@ -532,9 +538,7 @@ export default function ShippingManager({
     feedback: string,
     url = ENDPOINT
   ) {
-    if (busy || loading) {
-      return false;
-    }
+    if (busy || loading) return false;
 
     setBusy(true);
     setError('');
@@ -543,11 +547,9 @@ export default function ShippingManager({
     try {
       const response = await fetch(url, {
         method: 'POST',
-
         headers: {
           'Content-Type': 'application/json',
         },
-
         body: JSON.stringify(data),
       });
 
@@ -574,7 +576,7 @@ export default function ShippingManager({
       if (!response.ok || !result.success) {
         throw new Error(
           result.error ||
-            'Unable to complete operation.'
+          'Unable to complete operation.'
         );
       }
 
@@ -587,6 +589,7 @@ export default function ShippingManager({
       );
 
       return true;
+
     } catch (error) {
       setError(
         error instanceof Error
@@ -595,6 +598,7 @@ export default function ShippingManager({
       );
 
       return false;
+
     } finally {
       setBusy(false);
     }
@@ -605,13 +609,7 @@ export default function ShippingManager({
   // --------------------------------------------------
 
   async function archiveBooking(entry: Booking) {
-    if (
-      entry.archived_at ||
-      busy ||
-      loading
-    ) {
-      return;
-    }
+    if (entry.archived_at || busy || loading) return;
 
     const confirmed = window.confirm(
       `Archive ${entry.name}'s booking?\n\nIt will disappear from active orders. Payment records and allocated QR codes will be preserved.\n\nAny previously issued Paystack payment link may still be payable outside this website. Review existing transactions separately.`
@@ -705,15 +703,11 @@ export default function ShippingManager({
             shipping: String(
               Number(entry.quote.shipping_minor) / 100
             ),
-
             dispatch_id: entry.quote.dispatch_id,
             courier: entry.quote.courier,
-
             delivery_estimate:
               entry.quote.delivery_estimate || '',
-
             duties: entry.quote.duties,
-
             customer_note:
               entry.quote.customer_note || '',
           }
@@ -736,10 +730,21 @@ export default function ShippingManager({
     }));
   }
 
+  // --------------------------------------------------
+  // FILTER MANAGEMENT
+  // --------------------------------------------------
+
+  function changeFilter(value: Filter) {
+    setActiveFilter(value);
+    setPage(0);
+    setSelected(null);
+    setShowManualQuote(false);
+  }
+
   function changeKind(value: Kind) {
     setKind(value);
     setPage(0);
-    setActiveFilter('all');
+    setActiveFilter(archived ? 'all' : 'paid');
     setSelected(null);
     setShowManualQuote(false);
   }
@@ -747,7 +752,7 @@ export default function ShippingManager({
   function changeArchiveView(value: boolean) {
     setArchived(value);
     setPage(0);
-    setActiveFilter('all');
+    setActiveFilter(value ? 'all' : 'paid');
     setSelected(null);
     setSearch('');
     setShowManualQuote(false);
@@ -799,11 +804,19 @@ export default function ShippingManager({
     cancelled: 4,
   };
 
+  // The server applies payment filters before pagination.
+  // Search continues to work within the displayed page.
+
   const visible = bookings
     .filter((entry) =>
       (
+        archived ||
         activeFilter === 'all' ||
-        getBookingGroup(entry) === activeFilter
+        (
+          activeFilter === 'paid'
+            ? entry.quote?.status === 'paid'
+            : getBookingGroup(entry) === activeFilter
+        )
       ) &&
       [
         entry.reference,
@@ -824,7 +837,7 @@ export default function ShippingManager({
 
       return difference ||
         Date.parse(second.created_at) -
-          Date.parse(first.created_at);
+        Date.parse(first.created_at);
     });
 
   return (
@@ -837,6 +850,7 @@ export default function ShippingManager({
         <div className="flex flex-wrap justify-between items-start gap-4">
 
           <div>
+
             <h2 className="text-xl md:text-2xl font-extrabold flex items-center gap-2">
               <Truck className="w-6 h-6 text-[#008066]" />
               Shipping & Payments
@@ -845,6 +859,7 @@ export default function ShippingManager({
             <p className="text-sm text-gray-600 mt-2">
               Manage payments, deliveries and shipping exceptions.
             </p>
+
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -882,10 +897,11 @@ export default function ShippingManager({
                   loading ? 'animate-spin' : ''
                 }`}
               />
-
               Refresh
             </button>
+
           </div>
+
         </div>
 
         {/* DISPATCH ORIGIN */}
@@ -893,9 +909,11 @@ export default function ShippingManager({
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-black/20 pt-4">
 
           <div className="flex items-center gap-2">
+
             <MapPin className="w-5 h-5 text-[#008066]" />
 
             <div>
+
               <p className="text-xs text-gray-500 font-semibold">
                 Automatic shipping origin
               </p>
@@ -905,7 +923,9 @@ export default function ShippingManager({
                   ? `${origin.city}, ${origin.country}`
                   : 'No active Bauchi dispatch location'}
               </p>
+
             </div>
+
           </div>
 
           <span
@@ -919,9 +939,11 @@ export default function ShippingManager({
               ? 'Dispatch origin configured'
               : 'Configuration required'}
           </span>
+
         </div>
 
         {showLocations && (
+
           <div className="mt-5 border-t-2 border-black pt-5 space-y-4">
 
             <h3 className="font-extrabold">
@@ -946,6 +968,7 @@ export default function ShippingManager({
                 }
               }}
             >
+
               <label className="text-xs font-bold">
                 Location Label
 
@@ -962,6 +985,7 @@ export default function ShippingManager({
                     })
                   }
                 />
+
               </label>
 
               <label className="text-xs font-bold">
@@ -980,6 +1004,7 @@ export default function ShippingManager({
                     })
                   }
                 />
+
               </label>
 
               <label className="text-xs font-bold">
@@ -998,6 +1023,7 @@ export default function ShippingManager({
                     })
                   }
                 />
+
               </label>
 
               <button
@@ -1008,15 +1034,18 @@ export default function ShippingManager({
                 <Plus className="w-4 h-4" />
                 Add Location
               </button>
+
             </form>
 
             {locations.map((location) => (
+
               <div
                 key={location.id}
                 className="flex flex-wrap items-center justify-between gap-3 border border-black/30 bg-white p-3"
               >
 
                 <div>
+
                   <p className="text-sm font-bold">
                     {location.label}
                   </p>
@@ -1024,6 +1053,7 @@ export default function ShippingManager({
                   <p className="text-xs text-gray-600">
                     {location.city}, {location.country}
                   </p>
+
                 </div>
 
                 <button
@@ -1052,19 +1082,26 @@ export default function ShippingManager({
                 >
                   {location.active ? 'Disable' : 'Enable'}
                 </button>
+
               </div>
+
             ))}
+
           </div>
+
         )}
+
       </section>
 
       {/* NOTIFICATIONS */}
 
       {error && (
+
         <div
           role="alert"
           className="flex justify-between items-start gap-3 bg-red-50 border-2 border-[#C62828] p-3 text-sm text-[#C62828]"
         >
+
           <div className="flex gap-2">
             <AlertCircle className="w-5 h-5 shrink-0" />
             {error}
@@ -1077,14 +1114,18 @@ export default function ShippingManager({
           >
             <X className="w-4 h-4" />
           </button>
+
         </div>
+
       )}
 
       {message && (
+
         <div
           role="status"
           className="flex justify-between items-start gap-3 bg-green-50 border-2 border-[#008066] p-3 text-sm text-[#008066]"
         >
+
           <div className="flex gap-2">
             <CheckCircle2 className="w-5 h-5 shrink-0" />
             {message}
@@ -1097,7 +1138,9 @@ export default function ShippingManager({
           >
             <X className="w-4 h-4" />
           </button>
+
         </div>
+
       )}
 
       {/* ACTIVE / ARCHIVED VIEW */}
@@ -1107,9 +1150,7 @@ export default function ShippingManager({
         <button
           type="button"
           disabled={busy || loading}
-          className={
-            archived ? secondary : button
-          }
+          className={archived ? secondary : button}
           onClick={() => changeArchiveView(false)}
         >
           <Package className="w-4 h-4" />
@@ -1119,26 +1160,28 @@ export default function ShippingManager({
         <button
           type="button"
           disabled={busy || loading}
-          className={
-            archived ? button : secondary
-          }
+          className={archived ? button : secondary}
           onClick={() => changeArchiveView(true)}
         >
           <Archive className="w-4 h-4" />
           Archived Bookings
         </button>
+
       </div>
 
       {archived && (
+
         <div className="border border-black/30 bg-white p-3 text-sm">
           Archived bookings are excluded from active fulfilment.
           Their payment history is retained for reconciliation.
         </div>
+
       )}
 
       {/* STATISTICS */}
 
       {!archived && (
+
         <div>
 
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
@@ -1146,48 +1189,67 @@ export default function ShippingManager({
             {summaries.map((summary) => {
               const Icon = summary.icon;
 
+              const countVisible =
+                activeFilter === 'all' ||
+                activeFilter === summary.id ||
+                (
+                  activeFilter === 'paid' &&
+                  [
+                    'dispatch',
+                    'completed',
+                    'review',
+                  ].includes(summary.id)
+                );
+
               return (
+
                 <button
                   key={summary.id}
                   type="button"
                   disabled={busy || loading}
-                  onClick={() => {
-                    setActiveFilter(
+                  onClick={() =>
+                    changeFilter(
                       activeFilter === summary.id
                         ? 'all'
                         : summary.id
-                    );
-
-                    setSelected(null);
-                    setShowManualQuote(false);
-                  }}
+                    )
+                  }
                   className={`text-left border-2 p-4 ${
                     activeFilter === summary.id
                       ? 'border-[#008066] bg-white shadow-[3px_3px_0px_#008066]'
                       : 'border-black bg-[#F4F1EA] shadow-[3px_3px_0px_#000000]'
                   }`}
                 >
+
                   <Icon
                     className="w-5 h-5"
                     style={{ color: summary.color }}
                   />
 
                   <p className="text-2xl font-extrabold mt-2">
-                    {loading ? '—' : summary.count}
+                    {loading || !countVisible
+                      ? '—'
+                      : summary.count}
                   </p>
 
                   <p className="text-xs font-bold text-gray-600 mt-1">
                     {summary.title}
                   </p>
+
                 </button>
+
               );
             })}
+
           </div>
 
           <p className="text-xs text-gray-500 mt-3">
-            Summary for the current booking type and page.
+            Counts reflect the current page and selected filter.
+            Select a category to view matching bookings.
           </p>
+
         </div>
+
       )}
 
       {/* BOOKINGS */}
@@ -1207,29 +1269,29 @@ export default function ShippingManager({
             {archived
               ? 'Archived Bookings'
               : 'Customer Bookings'}
+
           </h3>
 
           <div className="grid grid-cols-2 gap-2">
 
-            {(['cart', 'single'] as const).map(
-              (value) => (
-                <button
-                  key={value}
-                  type="button"
-                  disabled={busy || loading}
-                  className={
-                    kind === value
-                      ? button
-                      : secondary
-                  }
-                  onClick={() => changeKind(value)}
-                >
-                  {value === 'cart'
-                    ? 'Cart Orders'
-                    : 'Single Orders'}
-                </button>
-              )
-            )}
+            {(['cart', 'single'] as const).map((value) => (
+
+              <button
+                key={value}
+                type="button"
+                disabled={busy || loading}
+                className={
+                  kind === value ? button : secondary
+                }
+                onClick={() => changeKind(value)}
+              >
+                {value === 'cart'
+                  ? 'Cart Orders'
+                  : 'Single Orders'}
+              </button>
+
+            ))}
+
           </div>
 
           <div className="relative">
@@ -1239,65 +1301,114 @@ export default function ShippingManager({
             <input
               className={`${input} pl-9`}
               placeholder="Search customer or reference..."
-              aria-label="Search bookings"
+              aria-label="Search bookings on this page"
               value={search}
               onChange={(event) =>
                 setSearch(event.target.value)
               }
             />
+
           </div>
 
           {!archived && (
-            <select
-              className={input}
-              value={activeFilter}
-              aria-label="Filter bookings"
-              onChange={(event) => {
-                setActiveFilter(
-                  event.target.value as Filter
-                );
 
-                setSelected(null);
-                setShowManualQuote(false);
-              }}
-            >
-              <option value="all">All Bookings</option>
+            <div className="space-y-2">
 
-              <option value="dispatch">
-                Paid — Awaiting Dispatch
-              </option>
+              <label
+                htmlFor="store-payment-filter"
+                className="block text-xs font-bold"
+              >
+                Filter Bookings
+              </label>
 
-              <option value="payment">
-                Awaiting Payment
-              </option>
+              <select
+                id="store-payment-filter"
+                className={input}
+                value={activeFilter}
+                disabled={busy || loading}
+                onChange={(event) =>
+                  changeFilter(event.target.value as Filter)
+                }
+              >
 
-              <option value="review">
-                Requires Review
-              </option>
+                <option value="paid">
+                  Paid Orders
+                </option>
 
-              <option value="completed">
-                Dispatched / Delivered
-              </option>
-            </select>
+                <option value="all">
+                  All Bookings
+                </option>
+
+                <option value="dispatch">
+                  Paid — Awaiting Dispatch
+                </option>
+
+                <option value="payment">
+                  Awaiting Payment
+                </option>
+
+                <option value="review">
+                  Requires Review
+                </option>
+
+                <option value="completed">
+                  Dispatched / Delivered
+                </option>
+
+              </select>
+
+              {activeFilter === 'paid' && (
+
+                <p className="text-xs text-[#008066] font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  Showing verified paid orders only.
+                </p>
+
+              )}
+
+            </div>
+
           )}
 
           <div className="space-y-2">
 
             {loading ? (
+
               <div className="flex justify-center items-center gap-2 py-10 text-sm text-gray-600">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 Loading orders...
               </div>
+
             ) : !visible.length ? (
+
               <div className="border border-dashed border-black/30 text-center py-10 px-3">
+
                 <Package className="w-8 h-8 text-gray-400 mx-auto mb-3" />
 
                 <p className="text-sm font-bold">
-                  No matching bookings
+                  {!archived && activeFilter === 'paid' && !search.trim()
+                    ? 'No verified paid orders yet'
+                    : 'No matching bookings'}
                 </p>
+
+                {!archived && activeFilter === 'paid' && (
+
+                  <button
+                    type="button"
+                    className={`${secondary} mt-4`}
+                    onClick={() => changeFilter('all')}
+                  >
+                    View All Bookings
+                  </button>
+
+                )}
+
               </div>
+
             ) : (
+
               visible.map((entry) => (
+
                 <button
                   key={entry.id}
                   type="button"
@@ -1314,6 +1425,7 @@ export default function ShippingManager({
                       : 'border-black/30 bg-white/60 hover:border-black'
                   }`}
                 >
+
                   <div className="flex justify-between items-start gap-2">
 
                     <div className="min-w-0">
@@ -1325,15 +1437,19 @@ export default function ShippingManager({
                       <p className="text-[11px] text-gray-500 break-all mt-1">
                         {entry.reference}
                       </p>
+
                     </div>
 
                     <p className="text-sm font-extrabold">
+
                       {money(
                         entry.quote
                           ? Number(entry.quote.total_minor) / 100
                           : entry.subtotal
                       )}
+
                     </p>
+
                   </div>
 
                   <div className="flex flex-wrap justify-between items-center gap-2 mt-3">
@@ -1345,26 +1461,37 @@ export default function ShippingManager({
                     </span>
 
                     <span className="text-xs text-gray-600">
+
                       {entry.items.reduce(
                         (total, item) =>
                           total + Number(item.quantity),
                         0
                       )}{' '}item(s)
+
                     </span>
+
                   </div>
 
-                  {entry.archived_at && (
-                    <p className="text-xs font-semibold text-gray-600 mt-2">
-                      Payment: {getPaymentLabel(entry)}
-                    </p>
-                  )}
+                  <p
+                    className={`text-xs font-semibold mt-2 ${
+                      entry.quote?.status === 'paid'
+                        ? 'text-[#008066]'
+                        : 'text-gray-600'
+                    }`}
+                  >
+                    Payment: {getPaymentLabel(entry)}
+                  </p>
 
                   <p className="text-[10px] text-gray-500 mt-2">
                     {formatDate(entry.created_at)}
                   </p>
+
                 </button>
+
               ))
+
             )}
+
           </div>
 
           <div className="flex justify-between items-center gap-2 border-t border-black/20 pt-3">
@@ -1394,7 +1521,9 @@ export default function ShippingManager({
             >
               Next
             </button>
+
           </div>
+
         </section>
 
         {/* BOOKING DETAILS */}
@@ -1402,6 +1531,7 @@ export default function ShippingManager({
         <section className={`${panel} space-y-5`}>
 
           {!booking ? (
+
             <div className="text-center py-14">
 
               <Truck className="w-12 h-12 text-gray-400 mx-auto mb-4" />
@@ -1413,12 +1543,17 @@ export default function ShippingManager({
               <p className="text-sm text-gray-500 mt-2">
                 View merchandise, delivery and payments.
               </p>
+
             </div>
+
           ) : (
+
             <>
+
               <div className="flex justify-between gap-3">
 
                 <div className="min-w-0">
+
                   <span
                     className={`inline-block border px-2 py-1 text-xs font-bold ${getStatusClass(booking)}`}
                   >
@@ -1432,6 +1567,7 @@ export default function ShippingManager({
                   <p className="text-xs text-gray-500 break-all mt-1">
                     {booking.reference}
                   </p>
+
                 </div>
 
                 <button
@@ -1446,9 +1582,11 @@ export default function ShippingManager({
                 >
                   <X className="w-4 h-4" />
                 </button>
+
               </div>
 
               {booking.archived_at && (
+
                 <div className="bg-white border border-black p-3 text-sm">
 
                   <p className="font-bold flex items-center gap-2">
@@ -1463,7 +1601,9 @@ export default function ShippingManager({
                   <p className="text-xs mt-2 text-gray-600">
                     Retained for historical records and payment reconciliation.
                   </p>
+
                 </div>
+
               )}
 
               {/* DELIVERY DETAILS */}
@@ -1484,19 +1624,23 @@ export default function ShippingManager({
                 </p>
 
                 {booking.email && (
+
                   <p className="text-sm break-all mt-1">
                     {booking.email}
                   </p>
+
                 )}
 
                 <p className="text-sm whitespace-pre-wrap break-words border-t border-black/10 mt-3 pt-3">
                   {booking.address}
                 </p>
+
               </div>
 
               {/* MERCHANDISE */}
 
               <div>
+
                 <h4 className="font-extrabold flex items-center gap-2 mb-3">
                   <Package className="w-4 h-4 text-[#008066]" />
                   Merchandise
@@ -1505,10 +1649,12 @@ export default function ShippingManager({
                 <div className="space-y-2">
 
                   {booking.items.map((item) => (
+
                     <div
                       key={item.id}
                       className="flex justify-between items-start gap-3 p-3 bg-white border border-black/30"
                     >
+
                       <div>
 
                         <p className="text-sm font-bold">
@@ -1523,14 +1669,19 @@ export default function ShippingManager({
                         <p className="text-[10px] font-bold uppercase text-gray-500 mt-2">
                           {item.status.replace(/_/g, ' ')}
                         </p>
+
                       </div>
 
                       <span className="text-sm font-bold">
                         {money(Number(item.total_price))}
                       </span>
+
                     </div>
+
                   ))}
+
                 </div>
+
               </div>
 
               {/* PAYMENT SUMMARY */}
@@ -1543,6 +1694,7 @@ export default function ShippingManager({
                 </h4>
 
                 <div className="flex justify-between gap-3 text-sm">
+
                   <span className="text-gray-600">
                     Merchandise Subtotal
                   </span>
@@ -1550,45 +1702,55 @@ export default function ShippingManager({
                   <span className="font-bold">
                     {money(booking.subtotal)}
                   </span>
+
                 </div>
 
                 <div className="flex justify-between gap-3 text-sm">
+
                   <span className="text-gray-600">
                     Shipping & Handling
                   </span>
 
                   <span className="font-bold">
+
                     {booking.quote
                       ? money(
-                          Number(
-                            booking.quote.shipping_minor
-                          ) / 100
+                          Number(booking.quote.shipping_minor) / 100
                         )
                       : 'Not calculated'}
+
                   </span>
+
                 </div>
 
                 <div className="flex justify-between items-center gap-3 border-t-2 border-black pt-3">
 
                   <span className="font-extrabold">
-                    Total Payable
+
+                    {booking.quote?.status === 'paid'
+                      ? 'Total Paid'
+                      : 'Total Payable'}
+
                   </span>
 
                   <span className="text-xl font-extrabold text-[#008066]">
+
                     {booking.quote
                       ? money(
-                          Number(
-                            booking.quote.total_minor
-                          ) / 100
+                          Number(booking.quote.total_minor) / 100
                         )
                       : 'Pending'}
+
                   </span>
+
                 </div>
+
               </div>
 
               {/* PAYMENT DETAILS */}
 
               {booking.quote ? (
+
                 <div
                   className={`border-2 p-4 space-y-3 ${
                     booking.quote.status === 'paid'
@@ -1606,11 +1768,13 @@ export default function ShippingManager({
                     )}
 
                     {getPaymentLabel(booking)}
+
                   </div>
 
                   <div className="space-y-2 text-sm">
 
                     <div className="flex justify-between gap-3">
+
                       <span className="text-gray-600">
                         Delivery Service
                       </span>
@@ -1618,9 +1782,11 @@ export default function ShippingManager({
                       <span className="font-semibold text-right">
                         {booking.quote.courier}
                       </span>
+
                     </div>
 
                     <div className="flex justify-between gap-3">
+
                       <span className="text-gray-600">
                         Dispatch Location
                       </span>
@@ -1628,10 +1794,13 @@ export default function ShippingManager({
                       <span className="font-semibold text-right">
                         {booking.quote.dispatch_label}
                       </span>
+
                     </div>
 
                     {booking.quote.delivery_estimate && (
+
                       <div className="flex justify-between gap-3">
+
                         <span className="text-gray-600">
                           Estimated Delivery
                         </span>
@@ -1639,41 +1808,52 @@ export default function ShippingManager({
                         <span className="font-semibold text-right">
                           {booking.quote.delivery_estimate}
                         </span>
+
                       </div>
+
                     )}
 
                     <div className="flex justify-between gap-3">
+
                       <span className="text-gray-600">
                         Customs Duties
                       </span>
 
                       <span className="font-semibold">
-                        {booking.quote.duties ===
-                          'not_applicable'
+
+                        {booking.quote.duties === 'not_applicable'
                           ? 'Not applicable'
                           : booking.quote.duties === 'included'
-                          ? 'Included'
-                          : 'Not included'}
+                            ? 'Included'
+                            : 'Not included'}
+
                       </span>
+
                     </div>
 
                     {booking.quote.status === 'quoted' && (
+
                       <p className="text-xs text-gray-600">
                         Quote expires:{' '}
                         {formatDate(booking.quote.expires_at)}
                       </p>
+
                     )}
 
                     {booking.quote.paid_at && (
+
                       <p className="text-xs font-semibold text-[#008066]">
                         Verified:{' '}
                         {formatDate(booking.quote.paid_at)}
                       </p>
+
                     )}
+
                   </div>
 
                   {(booking.quote.paid_reference ||
                     booking.attempt) && (
+
                     <div className="border-t border-black/20 pt-3">
 
                       <p className="text-xs font-bold text-gray-600">
@@ -1681,16 +1861,23 @@ export default function ShippingManager({
                       </p>
 
                       <p className="text-xs font-semibold break-all mt-1">
+
                         {booking.quote.paid_reference ||
                           booking.attempt?.reference}
+
                       </p>
 
                       {booking.attempt && (
+
                         <>
+
                           <p className="text-xs text-gray-600 mt-2">
+
                             Provider status:{' '}
+
                             {booking.attempt.provider_status ||
                               'Not checked yet'}
+
                           </p>
 
                           <button
@@ -1709,43 +1896,56 @@ export default function ShippingManager({
                             }
                           >
                             <RefreshCw className="w-4 h-4" />
-
                             Verify with Paystack
                           </button>
+
                         </>
+
                       )}
+
                     </div>
+
                   )}
 
                   {booking.quote.customer_note && (
+
                     <p className="border-t border-black/20 pt-3 text-xs text-gray-600">
                       {booking.quote.customer_note}
                     </p>
+
                   )}
 
                   {booking.quote.status === 'paid' &&
                     !booking.archived_at &&
                     !unavailable && (
+
                       <p className="text-sm font-semibold text-[#008066]">
-                        {getBookingGroup(booking) ===
-                          'completed'
+
+                        {getBookingGroup(booking) === 'completed'
                           ? 'Payment verified. Merchandise has been dispatched or delivered.'
                           : 'Payment verified. Prepare the merchandise for fulfilment.'}
+
                       </p>
+
                     )}
 
                   {[
                     'payment_pending',
                     'review',
                   ].includes(booking.quote.status) && (
+
                     <p className="text-xs font-bold text-[#C62828]">
                       Verify the transaction with Paystack.
                       Do not collect another payment while
                       an existing transaction is unresolved.
                     </p>
+
                   )}
+
                 </div>
+
               ) : (
+
                 <div className="border border-yellow-400 bg-yellow-50 p-4">
 
                   <h4 className="font-extrabold flex items-center gap-2">
@@ -1758,15 +1958,19 @@ export default function ShippingManager({
                     or this booking requires a separate
                     shipping quotation.
                   </p>
+
                 </div>
+
               )}
 
               {/* MANUAL SHIPPING QUOTATION */}
 
               {canEditQuote && (
+
                 <div className="border-t-2 border-black pt-4">
 
                   {!showManualQuote ? (
+
                     <div className="flex justify-between flex-wrap items-center gap-3">
 
                       <h4 className="text-sm font-extrabold">
@@ -1786,9 +1990,13 @@ export default function ShippingManager({
                         {booking.quote
                           ? 'Adjust Shipping Quote'
                           : 'Manual Shipping Quote'}
+
                       </button>
+
                     </div>
+
                   ) : (
+
                     <form
                       className="border-2 border-black bg-white p-4 space-y-4"
                       onSubmit={async (event) => {
@@ -1817,6 +2025,7 @@ export default function ShippingManager({
                         }
                       }}
                     >
+
                       <div className="flex justify-between gap-3">
 
                         <h4 className="font-extrabold">
@@ -1833,6 +2042,7 @@ export default function ShippingManager({
                         >
                           <X className="w-4 h-4" />
                         </button>
+
                       </div>
 
                       <fieldset
@@ -1846,6 +2056,7 @@ export default function ShippingManager({
                       >
 
                         <label className="block text-xs font-bold">
+
                           Dispatch Location
 
                           <select
@@ -1859,6 +2070,7 @@ export default function ShippingManager({
                               )
                             }
                           >
+
                             <option value="">
                               Select dispatch location
                             </option>
@@ -1870,20 +2082,27 @@ export default function ShippingManager({
                                   location.id === form.dispatch_id
                               )
                               .map((location) => (
+
                                 <option
                                   key={location.id}
                                   value={location.id}
                                   disabled={!location.active}
                                 >
+
                                   {location.label} —{' '}
                                   {location.city},{' '}
                                   {location.country}
+
                                 </option>
+
                               ))}
+
                           </select>
+
                         </label>
 
                         <label className="block text-xs font-bold">
+
                           Delivery Service
 
                           <input
@@ -1898,11 +2117,13 @@ export default function ShippingManager({
                               )
                             }
                           />
+
                         </label>
 
                         <div className="grid sm:grid-cols-2 gap-3">
 
                           <label className="text-xs font-bold">
+
                             Shipping Fee (₦)
 
                             <input
@@ -1920,9 +2141,11 @@ export default function ShippingManager({
                                 )
                               }
                             />
+
                           </label>
 
                           <label className="text-xs font-bold">
+
                             Estimated Delivery
 
                             <input
@@ -1937,10 +2160,13 @@ export default function ShippingManager({
                                 )
                               }
                             />
+
                           </label>
+
                         </div>
 
                         <label className="block text-xs font-bold">
+
                           Customs Duties / Import Taxes
 
                           <select
@@ -1954,6 +2180,7 @@ export default function ShippingManager({
                               )
                             }
                           >
+
                             <option value="">
                               Select duties arrangement
                             </option>
@@ -1969,10 +2196,13 @@ export default function ShippingManager({
                             <option value="not_included">
                               Not included
                             </option>
+
                           </select>
+
                         </label>
 
                         <label className="block text-xs font-bold">
+
                           Customer Note
 
                           <textarea
@@ -1987,6 +2217,7 @@ export default function ShippingManager({
                               )
                             }
                           />
+
                         </label>
 
                         <div className="flex justify-between gap-3 border-t-2 border-black pt-3">
@@ -1996,15 +2227,18 @@ export default function ShippingManager({
                           </span>
 
                           <span className="text-xl font-extrabold text-[#008066]">
+
                             {money(
                               booking.subtotal +
-                                (
-                                  Number.isFinite(Number(form.shipping))
-                                    ? Number(form.shipping)
-                                    : 0
-                                )
+                              (
+                                Number.isFinite(Number(form.shipping))
+                                  ? Number(form.shipping)
+                                  : 0
+                              )
                             )}
+
                           </span>
+
                         </div>
 
                         <button
@@ -2018,21 +2252,31 @@ export default function ShippingManager({
                             )
                           }
                         >
-                          {busy ? 'Publishing...' : 'Publish Shipping Quote'}
+
+                          {busy
+                            ? 'Publishing...'
+                            : 'Publish Shipping Quote'}
+
                         </button>
 
                         <p className="text-xs text-gray-500">
                           Quotations are valid for seven days.
                         </p>
+
                       </fieldset>
+
                     </form>
+
                   )}
+
                 </div>
+
               )}
 
               {/* BOOKING CLEANUP */}
 
               {!booking.archived_at && (
+
                 <div className="border-t-2 border-black pt-4 space-y-3">
 
                   <h4 className="font-extrabold text-sm">
@@ -2040,10 +2284,15 @@ export default function ShippingManager({
                   </h4>
 
                   {getDeletionBlockReason(booking) && (
+
                     <p className="text-xs text-gray-500">
+
                       {getDeletionBlockReason(booking)}
+
                       {' '}You can archive this booking instead.
+
                     </p>
+
                   )}
 
                   <div className="flex flex-wrap justify-end gap-2">
@@ -2079,14 +2328,23 @@ export default function ShippingManager({
                       {booking.kind === 'cart'
                         ? 'Delete Cart Booking'
                         : 'Delete Booking'}
+
                     </button>
+
                   </div>
+
                 </div>
+
               )}
+
             </>
+
           )}
+
         </section>
+
       </div>
+
     </div>
   );
 }
